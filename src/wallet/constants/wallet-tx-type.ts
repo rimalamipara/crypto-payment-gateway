@@ -2,6 +2,8 @@ export const WALLET_TX_TYPE = {
   CREDIT_TOPUP: "credit_topup",
   DEBIT_PAYOUT: "debit_payout",
   CREDIT_PAYOUT_REFUND: "credit_payout_refund",
+  /** Goodwill/dispute refund credited by an admin. */
+  CREDIT_REFUND: "credit_refund",
   DEBIT_POKER_BUYIN: "debit_poker_buyin",
   CREDIT_POKER_CASHOUT: "credit_poker_cashout",
   DEBIT_POKER_HAND: "debit_poker_hand",

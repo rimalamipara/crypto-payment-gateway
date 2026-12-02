@@ -584,3 +584,35 @@ model Announcement {
   active    Boolean  @default(true)
   createdAt TimestamptzString @default(now())
 }
+
+/// Client-supplied Idempotency-Key for money-moving creates (deposit invoice, withdrawal).
+model IdempotencyKey {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  scope     String
+  key       String
+  status    String   @default("pending")
+  response  String?
+  createdAt TimestamptzString @default(now())
+
+  @@unique([userId, scope, key])
+}
+
+/// A player's dispute about a payment (deposit) or payout (withdrawal). status: open | refunded | rejected.
+model Dispute {
+  id         Int      @id @default(autoincrement())
+  userId     Int
+  kind       String
+  refId      Int
+  reason     String
+  status     String   @default("open")
+  refundUsd  Decimal?
+  note       String?
+  resolvedBy Int?
+  resolvedAt TimestamptzString?
+  createdAt  TimestamptzString @default(now())
+  updatedAt  temporal.updatedAtString()
+
+  @@index([userId])
+  @@index([status])
+}

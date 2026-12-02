@@ -32,6 +32,7 @@ import type { AuthenticatedUser } from "../common/interfaces/authenticated-user.
 import { parseLimit, parsePage } from "../common/pagination.ts";
 import { CreatePaymentDto } from "./dto/create-payment.dto.ts";
 import { PaymentResponseDto } from "./dto/payment-response.dto.ts";
+import { IdempotencyService } from "../finance/idempotency.service.ts";
 import { PaymentGatewaysService } from "./payment-gateways.service.ts";
 import { PaymentsService } from "./payments.service.ts";
 
@@ -42,6 +43,7 @@ export class PaymentsController {
     @Inject(PaymentsService) private readonly paymentsService: PaymentsService,
     @Inject(PaymentGatewaysService)
     private readonly gateways: PaymentGatewaysService,
+    @Inject(IdempotencyService) private readonly idempotency: IdempotencyService,
   ) {}
 
   @Post()
@@ -51,8 +53,11 @@ export class PaymentsController {
   create(
     @CurrentUser() user: AuthenticatedUser,
     @Body() dto: CreatePaymentDto,
+    @Headers("idempotency-key") idempotencyKey?: string,
   ) {
-    return this.paymentsService.createInvoice(user, dto);
+    return this.idempotency.run(user.id, "payment:create", idempotencyKey, () =>
+      this.paymentsService.createInvoice(user, dto),
+    );
   }
 
   @Get("availability")

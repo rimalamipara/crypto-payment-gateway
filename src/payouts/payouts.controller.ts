@@ -25,6 +25,7 @@ import {
 import type { Request, Response } from "express";
 
 import { DEFAULT_ROLES } from "../common/constants/roles.constants.ts";
+import { IdempotencyService } from "../finance/idempotency.service.ts";
 import { CurrentUser } from "../common/decorators/current-user.decorator.ts";
 import { Public } from "../common/decorators/public.decorator.ts";
 import { Roles } from "../common/decorators/roles.decorator.ts";
@@ -41,6 +42,7 @@ import { PayoutsService } from "./payouts.service.ts";
 export class PayoutsController {
   constructor(
     @Inject(PayoutsService) private readonly payoutsService: PayoutsService,
+    @Inject(IdempotencyService) private readonly idempotency: IdempotencyService,
   ) {}
 
   @Post()
@@ -52,8 +54,11 @@ export class PayoutsController {
   create(
     @CurrentUser() user: AuthenticatedUser,
     @Body() dto: CreatePayoutDto,
+    @Headers("idempotency-key") idempotencyKey?: string,
   ) {
-    return this.payoutsService.create(user, dto);
+    return this.idempotency.run(user.id, "payout:create", idempotencyKey, () =>
+      this.payoutsService.create(user, dto),
+    );
   }
 
   @Get()

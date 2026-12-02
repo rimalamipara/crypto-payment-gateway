@@ -47,11 +47,13 @@ export class WalletController {
   @ApiOperation({ summary: "List my wallet ledger entries (paginated)" })
   @ApiQuery({ name: "page", required: false, type: Number, example: 1 })
   @ApiQuery({ name: "limit", required: false, type: Number, example: 20 })
+  @ApiQuery({ name: "group", required: false, description: "deposits | withdrawals | refunds | vault | games" })
   @ApiOkResponse({ description: "Paginated wallet transactions" })
   listTransactions(
     @CurrentUser() user: AuthenticatedUser,
     @Query("page") page?: string,
     @Query("limit") limit?: string,
+    @Query("group") group?: string,
   ) {
     const parsedPage = page !== undefined ? Number(page) : 1;
     const safePage =
@@ -61,7 +63,7 @@ export class WalletController {
     const parsed = limit !== undefined ? Number(limit) : 20;
     const safe =
       Number.isFinite(parsed) && parsed > 0 ? Math.min(parsed, 100) : 20;
-    return this.walletService.listTransactions(user.id, safePage, safe);
+    return this.walletService.listTransactions(user.id, safePage, safe, group);
   }
 
   @Post("vault/deposit")

@@ -7,11 +7,32 @@ import {
 
 import { PrismaService } from "../prisma/prisma.service.ts";
 import { WALLET_TX_TYPE } from "./constants/wallet-tx-type.ts";
+import { atomicWalletMove, pgQuery } from "./wallet.atomic.ts";
 import type {
   WalletResponseDto,
   WalletTransactionDto,
 } from "./dto/wallet-response.dto.ts";
 import { addUsd, gteUsd, normalizeUsd, subUsd } from "./wallet.math.ts";
+
+/** The DB refuses a second ledger row for the same payment/payout/dispute: that means "already processed". */
+function isAlreadyProcessed(error: unknown): boolean {
+  const text = error instanceof Error ? `${error.message} ${String((error as { cause?: unknown }).cause ?? "")}` : String(error);
+  return text.includes("WalletTransaction_once_per_ref");
+}
+
+/** History filter presets for the wallet page. "games" is everything else. */
+const TX_GROUPS: Record<string, string[]> = {
+  deposits: ["credit_topup"],
+  withdrawals: ["debit_payout", "credit_payout_refund"],
+  refunds: ["credit_refund", "credit_payout_refund", "credit_color_refund"],
+  vault: ["debit_vault_deposit", "credit_vault_withdraw"],
+  games: [
+    "debit_poker_buyin", "credit_poker_cashout", "debit_poker_hand", "credit_poker_hand",
+    "debit_color_bet", "credit_color_win",
+    "debit_teen_buyin", "credit_teen_cashout", "debit_teen_hand", "credit_teen_hand",
+    "debit_rummy_buyin", "credit_rummy_cashout", "debit_rummy_hand", "credit_rummy_hand",
+  ],
+};
 
 @Injectable()
 export class WalletService {
@@ -38,9 +59,32 @@ export class WalletService {
     return this.getOrCreateWallet(userId);
   }
 
-  async listTransactions(userId: number, page = 1, limit = 50) {
+  async listTransactions(userId: number, page = 1, limit = 50, group?: string) {
     const wallet = await this.getOrCreateWallet(userId);
     const offset = (page - 1) * limit;
+    const types = group ? TX_GROUPS[group] : undefined;
+    if (types) {
+      const [count] = await pgQuery<{ n: string }>(
+        `SELECT count(*) AS n FROM "WalletTransaction" WHERE "walletId" = $1 AND type = ANY($2)`,
+        [wallet.id, types],
+      );
+      const rows = await pgQuery<{
+        id: number; type: string; amountUsd: string; balanceAfter: string; referenceType: string | null;
+        referenceId: number | null; description: string | null; createdAt: Date;
+      }>(
+        `SELECT id, type, "amountUsd", "balanceAfter", "referenceType", "referenceId", description, "createdAt"
+           FROM "WalletTransaction" WHERE "walletId" = $1 AND type = ANY($2) ORDER BY id DESC LIMIT $3 OFFSET $4`,
+        [wallet.id, types, limit, offset],
+      );
+      const total = Number(count?.n ?? 0);
+      return {
+        items: rows.map((r) => this.toTxDto({ ...r, createdAt: new Date(r.createdAt).toISOString() })),
+        page,
+        limit,
+        total,
+        totalPages: Math.max(1, Math.ceil(total / limit)),
+      };
+    }
     const [agg, rows] = await Promise.all([
       this.prisma.client.orm.public.WalletTransaction.where({
         walletId: wallet.id,
@@ -165,93 +209,50 @@ export class WalletService {
 
   /** Lock spendable balance into the vault (cannot bet from vault). */
   async depositToVault(userId: number, amountUsd: number | string) {
-    return this.prisma.client.transaction(async (tx) => {
-      let wallet = await tx.orm.public.Wallet.where({ userId }).first();
-      if (!wallet) {
-        wallet = await tx.orm.public.Wallet.create({
-          userId,
-          balanceUsd: "0",
-          vaultUsd: "0",
-          currency: "USD",
-        });
-      }
-
-      const amount = normalizeUsd(amountUsd);
-      if (Number(amount) <= 0) {
-        throw new BadRequestException("Amount must be positive");
-      }
-      if (!gteUsd(wallet.balanceUsd, amount)) {
-        throw new BadRequestException("Insufficient wallet balance");
-      }
-
-      const balanceAfter = subUsd(wallet.balanceUsd, amount);
-      const vaultAfter = addUsd(wallet.vaultUsd ?? "0", amount);
-      await tx.orm.public.Wallet.where({ id: wallet.id }).update({
-        balanceUsd: balanceAfter,
-        vaultUsd: vaultAfter,
-      });
-      await tx.orm.public.WalletTransaction.create({
-        walletId: wallet.id,
-        type: WALLET_TX_TYPE.DEBIT_VAULT_DEPOSIT,
-        amountUsd: amount,
-        balanceAfter,
-        referenceType: "vault",
-        referenceId: wallet.id,
-        description: `Vault deposit ${amount} USD`,
-      });
-
-      return this.toWalletDto({
-        ...wallet,
-        balanceUsd: balanceAfter,
-        vaultUsd: vaultAfter,
-      });
+    const amount = normalizeUsd(amountUsd);
+    if (Number(amount) <= 0) {
+      throw new BadRequestException("Amount must be positive");
+    }
+    await this.getOrCreateWallet(userId);
+    const moved = await atomicWalletMove({
+      userId,
+      balanceDelta: `-${amount}`,
+      vaultDelta: amount,
+      type: WALLET_TX_TYPE.DEBIT_VAULT_DEPOSIT,
+      amountUsd: amount,
+      referenceType: "vault",
+      referenceId: null,
+      description: `Vault deposit ${amount} USD`,
     });
+    if (!moved) throw new BadRequestException("Insufficient wallet balance");
+    return this.getOrCreateWallet(userId);
   }
 
   /** Move funds from vault back to spendable wallet. */
   async withdrawFromVault(userId: number, amountUsd: number | string) {
-    return this.prisma.client.transaction(async (tx) => {
-      const wallet = await tx.orm.public.Wallet.where({ userId }).first();
-      if (!wallet) {
-        throw new BadRequestException("Wallet not found");
-      }
-
-      const amount = normalizeUsd(amountUsd);
-      if (Number(amount) <= 0) {
-        throw new BadRequestException("Amount must be positive");
-      }
-      const vaultBal = wallet.vaultUsd ?? "0";
-      if (!gteUsd(vaultBal, amount)) {
-        throw new BadRequestException("Insufficient vault balance");
-      }
-
-      const balanceAfter = addUsd(wallet.balanceUsd, amount);
-      const vaultAfter = subUsd(vaultBal, amount);
-      await tx.orm.public.Wallet.where({ id: wallet.id }).update({
-        balanceUsd: balanceAfter,
-        vaultUsd: vaultAfter,
-      });
-      await tx.orm.public.WalletTransaction.create({
-        walletId: wallet.id,
-        type: WALLET_TX_TYPE.CREDIT_VAULT_WITHDRAW,
-        amountUsd: amount,
-        balanceAfter,
-        referenceType: "vault",
-        referenceId: wallet.id,
-        description: `Vault withdraw ${amount} USD`,
-      });
-
-      return this.toWalletDto({
-        ...wallet,
-        balanceUsd: balanceAfter,
-        vaultUsd: vaultAfter,
-      });
+    const amount = normalizeUsd(amountUsd);
+    if (Number(amount) <= 0) {
+      throw new BadRequestException("Amount must be positive");
+    }
+    await this.getOrCreateWallet(userId);
+    const moved = await atomicWalletMove({
+      userId,
+      balanceDelta: amount,
+      vaultDelta: `-${amount}`,
+      type: WALLET_TX_TYPE.CREDIT_VAULT_WITHDRAW,
+      amountUsd: amount,
+      referenceType: "vault",
+      referenceId: null,
+      description: `Vault withdraw ${amount} USD`,
     });
+    if (!moved) throw new BadRequestException("Insufficient vault balance");
+    return this.getOrCreateWallet(userId);
   }
 
   /** Credits wallet from a paid USD top-up. Idempotent via payment.walletCredited. */
   async creditFromTopupPayment(paymentId: number): Promise<void> {
-    await this.prisma.client.transaction(async (tx) => {
+    await this.prisma.client
+      .transaction(async (tx) => {
       const payment = await tx.orm.public.Payment.where({ id: paymentId }).first();
       if (!payment) {
         throw new NotFoundException(`Payment ${paymentId} not found`);
@@ -294,7 +295,10 @@ export class WalletService {
       await tx.orm.public.Payment.where({ id: payment.id }).update({
         walletCredited: true,
       });
-    });
+      })
+      .catch((error: unknown) => {
+        if (!isAlreadyProcessed(error)) throw error;
+      });
   }
 
   /** Debits wallet for a payout request. Returns new balance. */
@@ -304,40 +308,19 @@ export class WalletService {
     payoutId: number;
     description?: string;
   }): Promise<string> {
-    return this.prisma.client.transaction(async (tx) => {
-      let wallet = await tx.orm.public.Wallet.where({
-        userId: input.userId,
-      }).first();
-      if (!wallet) {
-        wallet = await tx.orm.public.Wallet.create({
-          userId: input.userId,
-          balanceUsd: "0",
-          currency: "USD",
-        });
-      }
-
-      const debit = normalizeUsd(input.amountUsd);
-      if (!gteUsd(wallet.balanceUsd, debit)) {
-        throw new BadRequestException("Insufficient wallet balance");
-      }
-
-      const balanceAfter = subUsd(wallet.balanceUsd, debit);
-      await tx.orm.public.Wallet.where({ id: wallet.id }).update({
-        balanceUsd: balanceAfter,
-      });
-
-      await tx.orm.public.WalletTransaction.create({
-        walletId: wallet.id,
-        type: WALLET_TX_TYPE.DEBIT_PAYOUT,
-        amountUsd: debit,
-        balanceAfter,
-        referenceType: "payout",
-        referenceId: input.payoutId,
-        description: input.description ?? `Payout #${input.payoutId}`,
-      });
-
-      return balanceAfter;
+    const debit = normalizeUsd(input.amountUsd);
+    await this.getOrCreateWallet(input.userId);
+    const moved = await atomicWalletMove({
+      userId: input.userId,
+      balanceDelta: `-${debit}`,
+      type: WALLET_TX_TYPE.DEBIT_PAYOUT,
+      amountUsd: debit,
+      referenceType: "payout",
+      referenceId: input.payoutId,
+      description: input.description ?? `Payout #${input.payoutId}`,
     });
+    if (!moved) throw new BadRequestException("Insufficient wallet balance");
+    return moved.balanceUsd;
   }
 
   async debitForPokerBuyIn(input: {
@@ -1050,7 +1033,8 @@ export class WalletService {
     amountUsd: string | number;
     payoutId: number;
   }): Promise<void> {
-    await this.prisma.client.transaction(async (tx) => {
+    await this.prisma.client
+      .transaction(async (tx) => {
       const existing = await tx.orm.public.WalletTransaction.where({
         referenceType: "payout",
         referenceId: input.payoutId,
@@ -1087,7 +1071,10 @@ export class WalletService {
         referenceId: input.payoutId,
         description: `Refund for failed payout #${input.payoutId}`,
       });
-    });
+      })
+      .catch((error: unknown) => {
+        if (!isAlreadyProcessed(error)) throw error;
+      });
   }
 
   private toWalletDto(row: {

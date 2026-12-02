@@ -23,9 +23,9 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'5200e7cbfd27cf1c39a0b348a49d1213a561c02483361a31dd03f37a5bf373d8'>;
+  StorageHashBase<'454dcb527e94434fbf19eb153d4f11f8b864fe61aef891e5aabe1e6c8eec89f2'>;
 export type ExecutionHash =
-  ExecutionHashBase<'d3d1f20a75344afb3e06a0ae9187bbce9af395e83ed232d6fb0306eacde73cc5'>;
+  ExecutionHashBase<'8d3967f8b4f61e3fba324406469826e8e911211b3f036e8bdcc3089df0d2b981'>;
 export type ProfileHash =
   ProfileHashBase<'3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2'>;
 
@@ -364,6 +364,21 @@ export namespace Models {
     bets: public_ColorBet[];
     readonly [RelationKeys]?: 'bets';
   };
+  export type public_Dispute = {
+    createdAt: FieldOutputTypes['public']['Dispute']['createdAt'];
+    id: FieldOutputTypes['public']['Dispute']['id'];
+    kind: FieldOutputTypes['public']['Dispute']['kind'];
+    note: FieldOutputTypes['public']['Dispute']['note'];
+    reason: FieldOutputTypes['public']['Dispute']['reason'];
+    refId: FieldOutputTypes['public']['Dispute']['refId'];
+    refundUsd: FieldOutputTypes['public']['Dispute']['refundUsd'];
+    resolvedAt: FieldOutputTypes['public']['Dispute']['resolvedAt'];
+    resolvedBy: FieldOutputTypes['public']['Dispute']['resolvedBy'];
+    status: FieldOutputTypes['public']['Dispute']['status'];
+    updatedAt: FieldOutputTypes['public']['Dispute']['updatedAt'];
+    userId: FieldOutputTypes['public']['Dispute']['userId'];
+    readonly [RelationKeys]?: never;
+  };
   export type public_EmailOtp = {
     attempts: FieldOutputTypes['public']['EmailOtp']['attempts'];
     codeHash: FieldOutputTypes['public']['EmailOtp']['codeHash'];
@@ -387,6 +402,16 @@ export namespace Models {
     game: FieldOutputTypes['public']['GameSetting']['game'];
     id: FieldOutputTypes['public']['GameSetting']['id'];
     updatedAt: FieldOutputTypes['public']['GameSetting']['updatedAt'];
+    readonly [RelationKeys]?: never;
+  };
+  export type public_IdempotencyKey = {
+    createdAt: FieldOutputTypes['public']['IdempotencyKey']['createdAt'];
+    id: FieldOutputTypes['public']['IdempotencyKey']['id'];
+    key: FieldOutputTypes['public']['IdempotencyKey']['key'];
+    response: FieldOutputTypes['public']['IdempotencyKey']['response'];
+    scope: FieldOutputTypes['public']['IdempotencyKey']['scope'];
+    status: FieldOutputTypes['public']['IdempotencyKey']['status'];
+    userId: FieldOutputTypes['public']['IdempotencyKey']['userId'];
     readonly [RelationKeys]?: never;
   };
   export type public_Kyc = {
@@ -779,9 +804,11 @@ export declare const models: {
     AppSetting: Models.public_AppSetting;
     ColorBet: Models.public_ColorBet;
     ColorRound: Models.public_ColorRound;
+    Dispute: Models.public_Dispute;
     EmailOtp: Models.public_EmailOtp;
     Favorite: Models.public_Favorite;
     GameSetting: Models.public_GameSetting;
+    IdempotencyKey: Models.public_IdempotencyKey;
     Kyc: Models.public_Kyc;
     Notification: Models.public_Notification;
     Payment: Models.public_Payment;
@@ -1488,6 +1515,108 @@ type ContractBase = Omit<
               ];
               foreignKeys: readonly [];
             };
+            readonly Dispute: {
+              columns: {
+                readonly createdAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'function';
+                    readonly expression: 'autoincrement()';
+                  };
+                  readonly many: false;
+                };
+                readonly kind: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly note: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly reason: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly refId: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly refundUsd: {
+                  readonly dataType: 'pg/numeric';
+                  readonly codecId: 'pg/numeric@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly resolvedAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly resolvedBy: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly status: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/text@1', 'open'>;
+                  };
+                  readonly many: false;
+                };
+                readonly updatedAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly userId: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [];
+              indexes: readonly [
+                {
+                  readonly name: 'Dispute_status_idx_e98638ab';
+                  readonly prefix: 'Dispute_status_idx';
+                  readonly columns: readonly ['status'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'Dispute_userId_idx_a489d58a';
+                  readonly prefix: 'Dispute_userId_idx';
+                  readonly columns: readonly ['userId'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [];
+            };
             readonly EmailOtp: {
               columns: {
                 readonly attempts: {
@@ -1628,6 +1757,65 @@ type ContractBase = Omit<
               };
               primaryKey: { readonly columns: readonly ['id'] };
               uniques: readonly [{ readonly columns: readonly ['game'] }];
+              indexes: readonly [];
+              foreignKeys: readonly [];
+            };
+            readonly IdempotencyKey: {
+              columns: {
+                readonly createdAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'function';
+                    readonly expression: 'autoincrement()';
+                  };
+                  readonly many: false;
+                };
+                readonly key: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly response: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly scope: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly status: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/text@1', 'pending'>;
+                  };
+                  readonly many: false;
+                };
+                readonly userId: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [{ readonly columns: readonly ['userId', 'scope', 'key'] }];
               indexes: readonly [];
               foreignKeys: readonly [];
             };
@@ -4230,11 +4418,16 @@ type ContractBase = Omit<
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'ColorRound';
     };
+    readonly Dispute: { readonly namespace: 'public' & NamespaceId; readonly model: 'Dispute' };
     readonly EmailOtp: { readonly namespace: 'public' & NamespaceId; readonly model: 'EmailOtp' };
     readonly Favorite: { readonly namespace: 'public' & NamespaceId; readonly model: 'Favorite' };
     readonly GameSetting: {
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'GameSetting';
+    };
+    readonly IdempotencyKey: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'IdempotencyKey';
     };
     readonly Kyc: { readonly namespace: 'public' & NamespaceId; readonly model: 'Kyc' };
     readonly Notification: {
@@ -4813,6 +5006,86 @@ type ContractBase = Omit<
               };
             };
           };
+          readonly Dispute: {
+            readonly fields: {
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly kind: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly note: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly reason: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly refId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly refundUsd: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/numeric@1' };
+              };
+              readonly resolvedAt: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                };
+              };
+              readonly resolvedBy: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly status: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly updatedAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                };
+              };
+              readonly userId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+            };
+            readonly relations: Record<string, never>;
+            readonly storage: {
+              readonly table: 'Dispute';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly createdAt: { readonly column: 'createdAt' };
+                readonly id: { readonly column: 'id' };
+                readonly kind: { readonly column: 'kind' };
+                readonly note: { readonly column: 'note' };
+                readonly reason: { readonly column: 'reason' };
+                readonly refId: { readonly column: 'refId' };
+                readonly refundUsd: { readonly column: 'refundUsd' };
+                readonly resolvedAt: { readonly column: 'resolvedAt' };
+                readonly resolvedBy: { readonly column: 'resolvedBy' };
+                readonly status: { readonly column: 'status' };
+                readonly updatedAt: { readonly column: 'updatedAt' };
+                readonly userId: { readonly column: 'userId' };
+              };
+            };
+          };
           readonly EmailOtp: {
             readonly fields: {
               readonly attempts: {
@@ -4941,6 +5214,55 @@ type ContractBase = Omit<
                 readonly game: { readonly column: 'game' };
                 readonly id: { readonly column: 'id' };
                 readonly updatedAt: { readonly column: 'updatedAt' };
+              };
+            };
+          };
+          readonly IdempotencyKey: {
+            readonly fields: {
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly key: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly response: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly scope: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly status: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly userId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+            };
+            readonly relations: Record<string, never>;
+            readonly storage: {
+              readonly table: 'IdempotencyKey';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly createdAt: { readonly column: 'createdAt' };
+                readonly id: { readonly column: 'id' };
+                readonly key: { readonly column: 'key' };
+                readonly response: { readonly column: 'response' };
+                readonly scope: { readonly column: 'scope' };
+                readonly status: { readonly column: 'status' };
+                readonly userId: { readonly column: 'userId' };
               };
             };
           };
@@ -7150,6 +7472,15 @@ type ContractBase = Omit<
           readonly onUpdate: { readonly id: 'timestamptzStringNow'; readonly kind: 'generator' };
           readonly ref: {
             readonly entry: 'ColorRound';
+            readonly field: 'updatedAt';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: { readonly id: 'timestamptzStringNow'; readonly kind: 'generator' };
+          readonly onUpdate: { readonly id: 'timestamptzStringNow'; readonly kind: 'generator' };
+          readonly ref: {
+            readonly entry: 'Dispute';
             readonly field: 'updatedAt';
             readonly namespace: 'public';
           };

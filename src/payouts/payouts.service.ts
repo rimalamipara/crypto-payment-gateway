@@ -6,6 +6,7 @@ import {
   ServiceUnavailableException,
 } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
+import { AppSettingsService } from "../app-settings/app-settings.service.ts";
 
 import { DEFAULT_ROLES } from "../common/constants/roles.constants.ts";
 import type { AuthenticatedUser } from "../common/interfaces/authenticated-user.interface.ts";
@@ -36,6 +37,7 @@ export class PayoutsService {
     @Inject(NotificationsService) private readonly notifications: NotificationsService,
     @Inject(OxaPayClient) private readonly oxaPay: OxaPayClient,
     @Inject(ConfigService) private readonly config: ConfigService,
+    @Inject(AppSettingsService) private readonly appSettings: AppSettingsService,
     @Inject(IntegrationLogsService)
     private readonly integrationLogs: IntegrationLogsService,
     @Inject(PaymentGatewaysService)
@@ -305,7 +307,7 @@ export class PayoutsService {
   }
 
   private resolvePayoutCallbackUrl(): string | undefined {
-    const explicit = this.config.get<string>("oxapay.payoutCallbackUrl");
+    const explicit = this.appSettings.value("oxapay.payoutCallbackUrl");
     if (explicit) {
       return explicit;
     }

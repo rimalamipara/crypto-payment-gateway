@@ -8,6 +8,7 @@ import {
 } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 
+import { AppSettingsService } from "../app-settings/app-settings.service.ts";
 import { NOTIFICATION_TYPE, NotificationsService } from "../notifications/notifications.service.ts";
 import { PrismaService } from "../prisma/prisma.service.ts";
 import type { SubmitKycDto } from "./dto/kyc.dto.ts";
@@ -19,6 +20,7 @@ export class KycService {
     @Inject(PrismaService) private readonly prisma: PrismaService,
     @Inject(ConfigService) private readonly config: ConfigService,
     @Inject(NotificationsService) private readonly notifications: NotificationsService,
+    @Inject(AppSettingsService) private readonly settings: AppSettingsService,
   ) {}
 
   private get kyc() {
@@ -74,9 +76,9 @@ export class KycService {
     return this.kyc.where({ id }).first();
   }
 
-  /** Withdrawals require approved KYC only when KYC_REQUIRED_FOR_WITHDRAWAL=true (default off). */
+  /** Admin setting (falls back to KYC_REQUIRED_FOR_WITHDRAWAL env; default off). */
   async assertWithdrawalAllowed(userId: number) {
-    if (this.config.get("KYC_REQUIRED_FOR_WITHDRAWAL") !== "true") return;
+    if (!(await this.settings.getAll()).kycRequiredForWithdrawal) return;
     const row = await this.kyc.where({ userId }).select("status").first();
     if (row?.status !== "approved") {
       throw new ForbiddenException("Identity verification (KYC) is required to withdraw");

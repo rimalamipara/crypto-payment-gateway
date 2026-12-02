@@ -7,6 +7,8 @@ model User {
   name         String?
   passwordHash String
   phone        String?  @unique
+  phoneVerifiedAt TimestamptzString?
+  emailVerifiedAt TimestamptzString?
   googleId     String?  @unique
   twoFactorSecret  String?
   twoFactorEnabled Boolean @default(false)
@@ -468,6 +470,26 @@ model PaymentGateway {
   id        Int      @id @default(autoincrement())
   name      String   @unique
   enabled   Boolean  @default(true)
+  createdAt TimestamptzString @default(now())
+  updatedAt temporal.updatedAtString()
+}
+
+/// Admin-managed settings (phoneProvider, emailOtpEnabled, kycRequiredForWithdrawal).
+model AppSetting {
+  id        Int      @id @default(autoincrement())
+  key       String   @unique
+  value     String
+  createdAt TimestamptzString @default(now())
+  updatedAt temporal.updatedAtString()
+}
+
+/// Pending email OTP, one row per user (hashed code).
+model EmailOtp {
+  id        Int      @id @default(autoincrement())
+  userId    Int      @unique
+  codeHash  String
+  expiresAt TimestamptzString
+  attempts  Int      @default(0)
   createdAt TimestamptzString @default(now())
   updatedAt temporal.updatedAtString()
 }

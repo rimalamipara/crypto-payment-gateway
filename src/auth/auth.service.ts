@@ -14,6 +14,11 @@ import * as bcrypt from "bcrypt";
 import { PrismaService } from "../prisma/prisma.service.ts";
 import { RolesService } from "../roles/roles.service.ts";
 import { decryptSecret, encryptSecret, generateSecret, verifyTotp } from "./totp.ts";
+import { AppSettingsService } from "../app-settings/app-settings.service.ts";
+import { firebasePhoneFromIdToken } from "./firebase-verify.ts";
+import { sendMail } from "./mailer.ts";
+import { generateOtp, hashOtp, otpMatches, OTP_MAX_ATTEMPTS, OTP_TTL_MS } from "./otp.ts";
+import { checkSmsVerification, startSmsVerification } from "./twilio-verify.ts";
 import type { LoginDto } from "./dto/login.dto.ts";
 import type { RegisterDto } from "./dto/register.dto.ts";
 
@@ -44,6 +49,7 @@ export class AuthService {
     @Inject(RolesService) private readonly rolesService: RolesService,
     @Inject(JwtService) private readonly jwtService: JwtService,
     @Inject(ConfigService) private readonly configService: ConfigService,
+    @Inject(AppSettingsService) private readonly settings: AppSettingsService,
   ) {}
 
   async register(dto: RegisterDto): Promise<AuthTokensResponse> {
@@ -102,7 +108,7 @@ export class AuthService {
   }
 
   async loginWithGoogle(idToken: string): Promise<AuthTokensResponse | TwoFactorChallenge> {
-    const clientId = this.configService.get<string>("google.clientId", "");
+    const clientId = this.settings.value("google.clientId");
     if (!clientId) {
       throw new BadRequestException("Google login is not configured");
     }
@@ -230,6 +236,126 @@ export class AuthService {
     }
     await users.where({ id: userId }).update({ twoFactorEnabled: false, twoFactorSecret: null });
     return { enabled: false };
+  }
+
+  private get twilio() {
+    const accountSid = this.settings.value("twilio.accountSid");
+    const authToken = this.settings.value("twilio.authToken");
+    const serviceSid = this.settings.value("twilio.verifyServiceSid");
+    if (!accountSid || !authToken || !serviceSid) {
+      throw new BadRequestException("Phone verification is not configured");
+    }
+    return { accountSid, authToken, serviceSid };
+  }
+
+  private async assertPhoneFree(userId: number, phone: string) {
+    const owner = await this.findByPhone(phone);
+    if (owner && owner.id !== userId) throw new ConflictException("Phone is already registered");
+  }
+
+  async sendPhoneCode(userId: number, phone: string) {
+    await this.assertProvider("twilio");
+    const cfg = this.twilio;
+    await this.assertPhoneFree(userId, phone);
+    if (!(await startSmsVerification(cfg, phone))) {
+      throw new BadRequestException("Could not send the verification code");
+    }
+    return { sent: true };
+  }
+
+  async verifyPhoneCode(userId: number, phone: string, code: string) {
+    await this.assertProvider("twilio");
+    const cfg = this.twilio;
+    await this.assertPhoneFree(userId, phone);
+    if (!(await checkSmsVerification(cfg, phone, code))) {
+      throw new BadRequestException("Invalid or expired code");
+    }
+    await this.prisma.client.orm.public.User.where({ id: userId }).update({
+      phone,
+      phoneVerifiedAt: new Date().toISOString(),
+    });
+    return { phone, verified: true };
+  }
+
+  private async assertProvider(provider: "twilio" | "firebase") {
+    if ((await this.settings.getAll()).phoneProvider !== provider) {
+      throw new BadRequestException("This phone verification method is not enabled");
+    }
+  }
+
+  async otpConfig() {
+    const { phoneProvider, emailOtpEnabled } = await this.settings.getAll();
+    return { phoneProvider, emailOtpEnabled };
+  }
+
+  async verifyFirebasePhone(userId: number, idToken: string) {
+    await this.assertProvider("firebase");
+    const apiKey = this.settings.value("firebase.apiKey");
+    if (!apiKey) throw new BadRequestException("Firebase phone verification is not configured");
+    const phone = await firebasePhoneFromIdToken(apiKey, idToken);
+    if (!phone) throw new UnauthorizedException("Invalid Firebase token");
+    await this.assertPhoneFree(userId, phone);
+    await this.prisma.client.orm.public.User.where({ id: userId }).update({
+      phone,
+      phoneVerifiedAt: new Date().toISOString(),
+    });
+    return { phone, verified: true };
+  }
+
+  private get smtp() {
+    const v = (k: string) => this.settings.value(k);
+    const cfg = {
+      host: v("smtp.host"),
+      port: Number(v("smtp.port") || 587),
+      user: v("smtp.user"),
+      pass: v("smtp.pass"),
+      from: v("smtp.from"),
+    };
+    if (!cfg.host || !cfg.from) throw new BadRequestException("Email verification is not configured");
+    return cfg;
+  }
+
+  private async assertEmailOtpEnabled() {
+    if (!(await this.settings.getAll()).emailOtpEnabled) {
+      throw new BadRequestException("Email verification is not enabled");
+    }
+  }
+
+  async sendEmailCode(userId: number) {
+    await this.assertEmailOtpEnabled();
+    const cfg = this.smtp;
+    const user = await this.prisma.client.orm.public.User.where({ id: userId }).first();
+    if (!user) throw new UnauthorizedException("User not found");
+    const code = generateOtp();
+    const otps = this.prisma.client.orm.public.EmailOtp;
+    const data = {
+      codeHash: hashOtp(userId, code),
+      expiresAt: new Date(Date.now() + OTP_TTL_MS).toISOString(),
+      attempts: 0,
+    };
+    const existing = await otps.where({ userId }).first();
+    if (existing) await otps.where({ id: existing.id }).update(data);
+    else await otps.create({ userId, ...data });
+    await sendMail(cfg, user.email, "Your verification code", `Your code is ${code}. It expires in 10 minutes.`);
+    return { sent: true };
+  }
+
+  async verifyEmailCode(userId: number, code: string) {
+    await this.assertEmailOtpEnabled();
+    const otps = this.prisma.client.orm.public.EmailOtp;
+    const row = await otps.where({ userId }).first();
+    if (!row || new Date(row.expiresAt).getTime() < Date.now() || row.attempts >= OTP_MAX_ATTEMPTS) {
+      throw new BadRequestException("Invalid or expired code");
+    }
+    if (!otpMatches(userId, code, row.codeHash)) {
+      await otps.where({ id: row.id }).update({ attempts: row.attempts + 1 });
+      throw new BadRequestException("Invalid or expired code");
+    }
+    await otps.where({ id: row.id }).delete();
+    await this.prisma.client.orm.public.User.where({ id: userId }).update({
+      emailVerifiedAt: new Date().toISOString(),
+    });
+    return { verified: true };
   }
 
   private findByPhone(phone: string) {

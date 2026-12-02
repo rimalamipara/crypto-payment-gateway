@@ -7,6 +7,7 @@ import {
   ServiceUnavailableException,
 } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
+import { AppSettingsService } from "../app-settings/app-settings.service.ts";
 import { randomBytes } from "node:crypto";
 
 import { DEFAULT_ROLES } from "../common/constants/roles.constants.ts";
@@ -39,6 +40,7 @@ export class PaymentsService {
     @Inject(ResponsibleGamblingService) private readonly rg: ResponsibleGamblingService,
     @Inject(NotificationsService) private readonly notifications: NotificationsService,
     @Inject(ConfigService) private readonly config: ConfigService,
+    @Inject(AppSettingsService) private readonly appSettings: AppSettingsService,
     @Inject(IntegrationLogsService)
     private readonly integrationLogs: IntegrationLogsService,
     @Inject(PaymentGatewaysService)
@@ -289,7 +291,7 @@ export class PaymentsService {
   }
 
   private resolveCallbackUrl(): string | undefined {
-    const explicit = this.config.get<string>("oxapay.callbackUrl");
+    const explicit = this.appSettings.value("oxapay.callbackUrl");
     if (explicit) {
       return explicit;
     }

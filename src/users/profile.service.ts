@@ -21,7 +21,7 @@ export class ProfileService {
   async get(userId: number) {
     const u = await this.users
       .where({ id: userId })
-      .select("id", "email", "username", "name", "phone", "country", "avatarUrl", "createdAt")
+      .select("id", "email", "username", "name", "phone", "phoneVerifiedAt", "emailVerifiedAt", "country", "avatarUrl", "createdAt")
       .first();
     if (!u) throw new NotFoundException("User not found");
     return u;
@@ -32,9 +32,13 @@ export class ProfileService {
       const taken = await this.users.where({ phone: dto.phone }).select("id").first();
       if (taken && taken.id !== userId) throw new ConflictException("Phone is already registered");
     }
-    const data: Record<string, string> = {};
+    const data: Record<string, string | null> = {};
     for (const k of ["name", "username", "phone", "country", "avatarUrl"] as const) {
       if (dto[k] !== undefined) data[k] = dto[k].trim();
+    }
+    if (dto.phone !== undefined) {
+      const cur = await this.users.where({ id: userId }).select("phone").first();
+      if (cur?.phone !== data.phone) data.phoneVerifiedAt = null; // a changed number is unverified again
     }
     if (Object.keys(data).length) await this.users.where({ id: userId }).update(data);
     return this.get(userId);

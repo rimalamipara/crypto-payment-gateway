@@ -22,6 +22,11 @@ import { RummyModule } from "./rummy/rummy.module.ts";
 import { SecureTransportModule } from "./secure-transport/secure-transport.module.ts";
 import { PrismaModule } from "./prisma/prisma.module.ts";
 import { RolesModule } from "./roles/roles.module.ts";
+import { AppSettingsModule } from "./app-settings/app-settings.module.ts";
+import { KycModule } from "./kyc/kyc.module.ts";
+import { NotificationsModule } from "./notifications/notifications.module.ts";
+import { ResponsibleGamblingModule } from "./responsible-gambling/rg.module.ts";
+import { DashboardModule } from "./dashboard/dashboard.module.ts";
 import { UsersModule } from "./users/users.module.ts";
 import { WalletModule } from "./wallet/wallet.module.ts";
 
@@ -39,6 +44,11 @@ import { WalletModule } from "./wallet/wallet.module.ts";
     AuthModule,
     RolesModule,
     UsersModule,
+    DashboardModule,
+    ResponsibleGamblingModule,
+    NotificationsModule,
+    KycModule,
+    AppSettingsModule,
     WalletModule,
     PaymentsModule,
     PayoutsModule,

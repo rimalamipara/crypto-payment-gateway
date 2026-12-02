@@ -24,6 +24,10 @@ import {
   AuthTokensResponseDto,
   AuthUserDto,
 } from "./dto/auth-response.dto.ts";
+import { GoogleLoginDto } from "./dto/google-login.dto.ts";
+import { DisableTwoFactorDto, TwoFactorCodeDto, TwoFactorLoginDto } from "./dto/two-factor.dto.ts";
+import { EmailVerifyDto, FirebasePhoneDto } from "./dto/otp.dto.ts";
+import { PhoneSendDto, PhoneVerifyDto } from "./dto/phone.dto.ts";
 import { LoginDto } from "./dto/login.dto.ts";
 import { RegisterDto } from "./dto/register.dto.ts";
 
@@ -48,6 +52,95 @@ export class AuthController {
   @ApiUnauthorizedResponse({ description: "Invalid credentials" })
   login(@Body() dto: LoginDto) {
     return this.authService.login(dto);
+  }
+
+  @Public()
+  @Post("google")
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: "Login/register with a Google ID token" })
+  @ApiOkResponse({ type: () => AuthTokensResponseDto })
+  google(@Body() dto: GoogleLoginDto) {
+    return this.authService.loginWithGoogle(dto.idToken);
+  }
+
+  @Public()
+  @Post("2fa/login")
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: "Complete login with the TOTP code after a twoFactorRequired response" })
+  @ApiOkResponse({ type: () => AuthTokensResponseDto })
+  twoFactorLogin(@Body() dto: TwoFactorLoginDto) {
+    return this.authService.loginWithTwoFactor(dto.twoFactorToken, dto.code);
+  }
+
+  @Post("2fa/setup")
+  @HttpCode(HttpStatus.OK)
+  @ApiBearerAuth("access-token")
+  @ApiOperation({ summary: "Generate a TOTP secret + otpauth URL (not active until /2fa/enable)" })
+  twoFactorSetup(@CurrentUser() user: AuthenticatedUser) {
+    return this.authService.setupTwoFactor(user.id);
+  }
+
+  @Post("2fa/enable")
+  @HttpCode(HttpStatus.OK)
+  @ApiBearerAuth("access-token")
+  @ApiOperation({ summary: "Activate 2FA by confirming a code" })
+  twoFactorEnable(@CurrentUser() user: AuthenticatedUser, @Body() dto: TwoFactorCodeDto) {
+    return this.authService.enableTwoFactor(user.id, dto.code);
+  }
+
+  @Post("2fa/disable")
+  @HttpCode(HttpStatus.OK)
+  @ApiBearerAuth("access-token")
+  @ApiOperation({ summary: "Disable 2FA (needs password + current code)" })
+  twoFactorDisable(@CurrentUser() user: AuthenticatedUser, @Body() dto: DisableTwoFactorDto) {
+    return this.authService.disableTwoFactor(user.id, dto.password, dto.code);
+  }
+
+  @Public()
+  @Get("otp-config")
+  @ApiOperation({ summary: "Which phone OTP provider and email OTP the admin enabled (for the UI)" })
+  otpConfig() {
+    return this.authService.otpConfig();
+  }
+
+  @Post("phone/firebase")
+  @HttpCode(HttpStatus.OK)
+  @ApiBearerAuth("access-token")
+  @ApiOperation({ summary: "Save the phone proven by a Firebase ID token as verified" })
+  phoneFirebase(@CurrentUser() user: AuthenticatedUser, @Body() dto: FirebasePhoneDto) {
+    return this.authService.verifyFirebasePhone(user.id, dto.idToken);
+  }
+
+  @Post("email/send")
+  @HttpCode(HttpStatus.OK)
+  @ApiBearerAuth("access-token")
+  @ApiOperation({ summary: "Email a 6-digit code to the account email" })
+  emailSend(@CurrentUser() user: AuthenticatedUser) {
+    return this.authService.sendEmailCode(user.id);
+  }
+
+  @Post("email/verify")
+  @HttpCode(HttpStatus.OK)
+  @ApiBearerAuth("access-token")
+  @ApiOperation({ summary: "Confirm the emailed code" })
+  emailVerify(@CurrentUser() user: AuthenticatedUser, @Body() dto: EmailVerifyDto) {
+    return this.authService.verifyEmailCode(user.id, dto.code);
+  }
+
+  @Post("phone/send")
+  @HttpCode(HttpStatus.OK)
+  @ApiBearerAuth("access-token")
+  @ApiOperation({ summary: "Send an SMS verification code to a phone number (Twilio Verify)" })
+  phoneSend(@CurrentUser() user: AuthenticatedUser, @Body() dto: PhoneSendDto) {
+    return this.authService.sendPhoneCode(user.id, dto.phone);
+  }
+
+  @Post("phone/verify")
+  @HttpCode(HttpStatus.OK)
+  @ApiBearerAuth("access-token")
+  @ApiOperation({ summary: "Confirm the SMS code; saves the phone on the account as verified" })
+  phoneVerify(@CurrentUser() user: AuthenticatedUser, @Body() dto: PhoneVerifyDto) {
+    return this.authService.verifyPhoneCode(user.id, dto.phone, dto.code);
   }
 
   @Get("me")

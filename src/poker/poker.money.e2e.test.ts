@@ -42,7 +42,7 @@ function round2(n: number): number {
   return Math.round(n * 100) / 100;
 }
 
-describe.skipIf(!hasDb)("poker money e2e (real DB)", () => {
+describe.skipIf(!hasDb)("poker money e2e (real DB)", { timeout: 60_000 }, () => {
   let db: typeof import("../prisma/db.ts").db;
   let repo: InstanceType<typeof import("./poker.repository.ts").PokerRepository>;
   let poker: InstanceType<typeof import("./poker.service.ts").PokerService>;
@@ -201,7 +201,7 @@ describe.skipIf(!hasDb)("poker money e2e (real DB)", () => {
     const prisma = new PrismaService();
     repo = new PokerRepository(prisma);
     wallet = new WalletService(prisma);
-    poker = new PokerService(repo, wallet);
+    poker = new PokerService(repo, wallet, { assertCanPlay: async () => {} } as never);
     tpRepo = new TeenPattiRepository(prisma);
     tp = new TeenPattiService(tpRepo, wallet);
 

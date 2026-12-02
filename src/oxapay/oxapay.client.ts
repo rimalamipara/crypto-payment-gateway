@@ -4,7 +4,7 @@ import {
   Injectable,
   Logger,
 } from "@nestjs/common";
-import { ConfigService } from "@nestjs/config";
+import { AppSettingsService } from "../app-settings/app-settings.service.ts";
 import { createHmac, timingSafeEqual } from "node:crypto";
 
 import { IntegrationLogsService } from "../integration-logs/integration-logs.service.ts";
@@ -22,30 +22,27 @@ import type {
 @Injectable()
 export class OxaPayClient {
   private readonly logger = new Logger(OxaPayClient.name);
-  private readonly baseUrl: string;
-  private readonly merchantApiKey: string;
-  private readonly payoutApiKey: string;
-  private readonly sandbox: boolean;
-
   constructor(
-    @Inject(ConfigService) private readonly config: ConfigService,
+    @Inject(AppSettingsService) private readonly settings: AppSettingsService,
     @Inject(IntegrationLogsService)
     private readonly integrationLogs: IntegrationLogsService,
-  ) {
-    this.baseUrl = this.config
-      .get<string>("oxapay.baseUrl", "https://api.oxapay.com/v1")
-      .replace(/\/$/, "");
-    this.merchantApiKey = (
-      process.env.OXAPAY_MERCHANT_API_KEY ??
-      this.config.get<string>("oxapay.merchantApiKey", "") ??
-      ""
-    ).trim();
-    this.payoutApiKey = (
-      process.env.OXAPAY_PAYOUT_API_KEY ??
-      this.config.get<string>("oxapay.payoutApiKey", "") ??
-      ""
-    ).trim();
-    this.sandbox = this.config.get<boolean>("oxapay.sandbox", true);
+  ) {}
+
+  private get baseUrl(): string {
+    return (this.settings.value("oxapay.baseUrl") || "https://api.oxapay.com/v1").replace(/\/$/, "");
+  }
+
+  private get merchantApiKey(): string {
+    return this.settings.value("oxapay.merchantApiKey").trim();
+  }
+
+  private get payoutApiKey(): string {
+    return this.settings.value("oxapay.payoutApiKey").trim();
+  }
+
+  private get sandbox(): boolean {
+    const raw = this.settings.value("oxapay.sandbox").trim().toLowerCase();
+    return raw === "" ? true : ["1", "true", "yes", "on"].includes(raw);
   }
 
   assertMerchantConfigured(): void {

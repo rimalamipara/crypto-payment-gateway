@@ -6,8 +6,16 @@ model User {
   username     String?
   name         String?
   passwordHash String
+  phone        String?  @unique
+  phoneVerifiedAt TimestamptzString?
+  emailVerifiedAt TimestamptzString?
+  googleId     String?  @unique
+  twoFactorSecret  String?
+  twoFactorEnabled Boolean @default(false)
+  country       String?
+  avatarUrl     String?
   isActive     Boolean  @default(true)
-  posts        Post[]
+  posts       Post[]
   userRoles    UserRole[]
   payments       Payment[]
   wallet         Wallet?
@@ -464,4 +472,71 @@ model PaymentGateway {
   enabled   Boolean  @default(true)
   createdAt TimestamptzString @default(now())
   updatedAt temporal.updatedAtString()
+}
+
+/// Admin-managed settings (phoneProvider, emailOtpEnabled, kycRequiredForWithdrawal).
+model AppSetting {
+  id        Int      @id @default(autoincrement())
+  key       String   @unique
+  value     String
+  createdAt TimestamptzString @default(now())
+  updatedAt temporal.updatedAtString()
+}
+
+/// Pending email OTP, one row per user (hashed code).
+model EmailOtp {
+  id        Int      @id @default(autoincrement())
+  userId    Int      @unique
+  codeHash  String
+  expiresAt TimestamptzString
+  attempts  Int      @default(0)
+  createdAt TimestamptzString @default(now())
+  updatedAt temporal.updatedAtString()
+}
+
+/// Identity + age verification. One row per user; resubmission allowed after rejection.
+model Kyc {
+  id           Int      @id @default(autoincrement())
+  userId       Int      @unique
+  status       String   @default("pending")
+  fullName     String
+  dateOfBirth  String
+  country      String
+  docType      String
+  docNumber    String
+  docFrontUrl  String
+  docBackUrl   String?
+  selfieUrl    String
+  rejectReason String?
+  reviewedBy   Int?
+  reviewedAt   TimestamptzString?
+  createdAt    TimestamptzString @default(now())
+  updatedAt    temporal.updatedAtString()
+
+  @@index([status])
+}
+
+/// In-app notification (deposit, withdrawal, bet result, KYC).
+model Notification {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  type      String
+  title     String
+  body      String
+  read      Boolean  @default(false)
+  createdAt TimestamptzString @default(now())
+
+  @@index([userId, read])
+}
+
+/// Per-user responsible-gambling limits and breaks.
+model ResponsibleGambling {
+  id                   Int      @id @default(autoincrement())
+  userId               Int      @unique
+  dailyDepositLimitUsd Decimal?
+  dailyLossLimitUsd    Decimal?
+  coolingOffUntil      TimestamptzString?
+  selfExcludedUntil    TimestamptzString?
+  createdAt            TimestamptzString @default(now())
+  updatedAt            temporal.updatedAtString()
 }

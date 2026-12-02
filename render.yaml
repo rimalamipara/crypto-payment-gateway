@@ -46,3 +46,33 @@ services:
         sync: false
       - key: OXAPAY_PAYOUT_CALLBACK_URL # https://<this-service>.onrender.com/payouts/webhook
         sync: false
+      - key: GOOGLE_CLIENT_ID # Google OAuth client id; POST /auth/google is disabled until set
+        sync: false
+      - key: TWILIO_ACCOUNT_SID # phone verification (POST /auth/phone/*) is disabled until all three are set
+        sync: false
+      - key: TWILIO_AUTH_TOKEN
+        sync: false
+      - key: TWILIO_VERIFY_SERVICE_SID
+        sync: false
+      - key: FIREBASE_API_KEY # Firebase web API key; used when admin picks Firebase for phone OTP
+        sync: false
+      - key: FIREBASE_AUTH_DOMAIN
+        sync: false
+      - key: FIREBASE_PROJECT_ID
+        sync: false
+      - key: FIREBASE_APP_ID
+        sync: false
+      - key: SMTP_HOST # email OTP (admin enables it); SMTP_PORT defaults to 587
+        sync: false
+      - key: SMTP_PORT # 587 (STARTTLS) or 465 (TLS)
+        value: "587"
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false
+      - key: SMTP_FROM # e.g. "Aurum <no-reply@yourdomain.com>"
+        sync: false
+      - key: KYC_REQUIRED_FOR_WITHDRAWAL # "true" blocks withdrawals until KYC is approved
+        value: "false"
+      - key: REDIS_URL # optional response cache; the app runs fine without it
+        sync: false

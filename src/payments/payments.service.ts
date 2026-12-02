@@ -7,11 +7,14 @@ import {
   ServiceUnavailableException,
 } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
+import { AppSettingsService } from "../app-settings/app-settings.service.ts";
 import { randomBytes } from "node:crypto";
 
 import { DEFAULT_ROLES } from "../common/constants/roles.constants.ts";
 import type { AuthenticatedUser } from "../common/interfaces/authenticated-user.interface.ts";
 import { IntegrationLogsService } from "../integration-logs/integration-logs.service.ts";
+import { NOTIFICATION_TYPE, NotificationsService } from "../notifications/notifications.service.ts";
+import { ResponsibleGamblingService } from "../responsible-gambling/rg.service.ts";
 import { OxaPayClient } from "../oxapay/oxapay.client.ts";
 import type { OxaPayWebhookPayload } from "../oxapay/oxapay.types.ts";
 import { WalletService } from "../wallet/wallet.service.ts";
@@ -34,7 +37,10 @@ export class PaymentsService {
     private readonly paymentsRepository: PaymentsRepository,
     @Inject(OxaPayClient) private readonly oxaPay: OxaPayClient,
     @Inject(WalletService) private readonly walletService: WalletService,
+    @Inject(ResponsibleGamblingService) private readonly rg: ResponsibleGamblingService,
+    @Inject(NotificationsService) private readonly notifications: NotificationsService,
     @Inject(ConfigService) private readonly config: ConfigService,
+    @Inject(AppSettingsService) private readonly appSettings: AppSettingsService,
     @Inject(IntegrationLogsService)
     private readonly integrationLogs: IntegrationLogsService,
     @Inject(PaymentGatewaysService)
@@ -51,6 +57,7 @@ export class PaymentsService {
     ) {
       throw new ServiceUnavailableException("Deposits are temporarily disabled");
     }
+    await this.rg.assertCanDeposit(user.id, Number(normalizeUsd(dto.amount)));
     const currency = "USD";
     const orderId = this.buildOrderId(user.id);
     const callbackUrl = this.resolveCallbackUrl();
@@ -256,6 +263,12 @@ export class PaymentsService {
 
     try {
       await this.walletService.creditFromTopupPayment(payment.id);
+      await this.notifications.notify(
+        payment.userId,
+        NOTIFICATION_TYPE.DEPOSIT,
+        "Deposit received",
+        `${payment.amount} ${payment.currency} was credited to your wallet.`,
+      );
     } catch (error) {
       this.logger.error(
         `Failed to credit wallet for payment ${payment.id}`,
@@ -278,7 +291,7 @@ export class PaymentsService {
   }
 
   private resolveCallbackUrl(): string | undefined {
-    const explicit = this.config.get<string>("oxapay.callbackUrl");
+    const explicit = this.appSettings.value("oxapay.callbackUrl");
     if (explicit) {
       return explicit;
     }

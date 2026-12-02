@@ -8,8 +8,9 @@ import { JwtAuthGuard } from "../common/guards/jwt-auth.guard.ts";
 import { RolesGuard } from "../common/guards/roles.guard.ts";
 import { RolesModule } from "../roles/roles.module.ts";
 import { AuthBootstrapService } from "./auth-bootstrap.service.ts";
-import { AuthController } from "./auth.controller.ts";
+import { AuthController, SecurityAdminController } from "./auth.controller.ts";
 import { AuthService } from "./auth.service.ts";
+import { SignInsService } from "./sign-ins.service.ts";
 
 @Module({
   imports: [
@@ -25,9 +26,10 @@ import { AuthService } from "./auth.service.ts";
       }),
     }),
   ],
-  controllers: [AuthController],
+  controllers: [AuthController, SecurityAdminController],
   providers: [
     AuthService,
+    SignInsService,
     AuthBootstrapService,
     // First, so abusive clients are cut off before any token or database work.
     { provide: APP_GUARD, useClass: RateLimitGuard },

@@ -52,6 +52,10 @@
       "model": "Kyc",
       "namespace": "public"
     },
+    "LoginEvent": {
+      "model": "LoginEvent",
+      "namespace": "public"
+    },
     "Notification": {
       "model": "Notification",
       "namespace": "public"
@@ -1596,6 +1600,114 @@
               },
               "namespaceId": "public",
               "table": "Kyc"
+            }
+          },
+          "LoginEvent": {
+            "fields": {
+              "createdAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-string@1",
+                  "kind": "scalar"
+                }
+              },
+              "email": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "ip": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "reason": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "success": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/bool@1",
+                  "kind": "scalar"
+                }
+              },
+              "userAgent": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "userId": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "user": {
+                "cardinality": "N:1",
+                "nullable": true,
+                "on": {
+                  "localFields": [
+                    "userId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "User",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "createdAt": {
+                  "column": "createdAt"
+                },
+                "email": {
+                  "column": "email"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "ip": {
+                  "column": "ip"
+                },
+                "reason": {
+                  "column": "reason"
+                },
+                "success": {
+                  "column": "success"
+                },
+                "userAgent": {
+                  "column": "userAgent"
+                },
+                "userId": {
+                  "column": "userId"
+                }
+              },
+              "namespaceId": "public",
+              "table": "LoginEvent"
             }
           },
           "Notification": {
@@ -4110,6 +4222,13 @@
                   "kind": "scalar"
                 }
               },
+              "sessionsValidAfter": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-string@1",
+                  "kind": "scalar"
+                }
+              },
               "twoFactorEnabled": {
                 "nullable": false,
                 "type": {
@@ -4152,6 +4271,21 @@
                 },
                 "to": {
                   "model": "ColorBet",
+                  "namespace": "public"
+                }
+              },
+              "loginEvents": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "userId"
+                  ]
+                },
+                "to": {
+                  "model": "LoginEvent",
                   "namespace": "public"
                 }
               },
@@ -4344,6 +4478,9 @@
                 },
                 "phoneVerifiedAt": {
                   "column": "phoneVerifiedAt"
+                },
+                "sessionsValidAfter": {
+                  "column": "sessionsValidAfter"
                 },
                 "twoFactorEnabled": {
                   "column": "twoFactorEnabled"
@@ -6024,6 +6161,114 @@
                   ]
                 }
               ]
+            },
+            "LoginEvent": {
+              "columns": {
+                "createdAt": {
+                  "codecId": "pg/timestamptz-string@1",
+                  "dataType": "pg/timestamptz",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false
+                },
+                "email": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
+                "id": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "default": {
+                    "expression": "autoincrement()",
+                    "kind": "function"
+                  },
+                  "nullable": false
+                },
+                "ip": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
+                "reason": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
+                "success": {
+                  "codecId": "pg/bool@1",
+                  "dataType": "pg/bool",
+                  "nullable": false
+                },
+                "userAgent": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
+                "userId": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": true
+                }
+              },
+              "foreignKeys": [
+                {
+                  "index": {
+                    "name": "LoginEvent_userId_idx_a489d58a"
+                  },
+                  "onDelete": "cascade",
+                  "source": {
+                    "columns": [
+                      "userId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "LoginEvent"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "User"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "ip",
+                    "createdAt"
+                  ],
+                  "name": "LoginEvent_ip_createdAt_idx_ca2bb611",
+                  "prefix": "LoginEvent_ip_createdAt_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "userId",
+                    "createdAt"
+                  ],
+                  "name": "LoginEvent_userId_createdAt_idx_f726f04a",
+                  "prefix": "LoginEvent_userId_createdAt_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "userId"
+                  ],
+                  "name": "LoginEvent_userId_idx_a489d58a",
+                  "prefix": "LoginEvent_userId_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": []
             },
             "Notification": {
               "columns": {
@@ -8259,6 +8504,11 @@
                   "dataType": "pg/timestamptz",
                   "nullable": true
                 },
+                "sessionsValidAfter": {
+                  "codecId": "pg/timestamptz-string@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": true
+                },
                 "twoFactorEnabled": {
                   "codecId": "pg/bool@1",
                   "dataType": "pg/bool",
@@ -8775,7 +9025,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "e71b1c85b7506a459911a2dbed0badffaa34ad38e21570d5a587d34103fc7649"
+    "storageHash": "63129f05ba4fbc46bd6d729ee2fc338dbb4f18f85b9694f5f70c5a76e302a732"
   },
   "execution": {
     "executionHash": "8d3967f8b4f61e3fba324406469826e8e911211b3f036e8bdcc3089df0d2b981",

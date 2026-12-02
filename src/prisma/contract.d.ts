@@ -23,7 +23,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'e71b1c85b7506a459911a2dbed0badffaa34ad38e21570d5a587d34103fc7649'>;
+  StorageHashBase<'63129f05ba4fbc46bd6d729ee2fc338dbb4f18f85b9694f5f70c5a76e302a732'>;
 export type ExecutionHash =
   ExecutionHashBase<'8d3967f8b4f61e3fba324406469826e8e911211b3f036e8bdcc3089df0d2b981'>;
 export type ProfileHash =
@@ -435,6 +435,18 @@ export namespace Models {
     userId: FieldOutputTypes['public']['Kyc']['userId'];
     readonly [RelationKeys]?: never;
   };
+  export type public_LoginEvent = {
+    createdAt: FieldOutputTypes['public']['LoginEvent']['createdAt'];
+    email: FieldOutputTypes['public']['LoginEvent']['email'];
+    id: FieldOutputTypes['public']['LoginEvent']['id'];
+    ip: FieldOutputTypes['public']['LoginEvent']['ip'];
+    reason: FieldOutputTypes['public']['LoginEvent']['reason'];
+    success: FieldOutputTypes['public']['LoginEvent']['success'];
+    userAgent: FieldOutputTypes['public']['LoginEvent']['userAgent'];
+    userId: FieldOutputTypes['public']['LoginEvent']['userId'];
+    user: public_User | null;
+    readonly [RelationKeys]?: 'user';
+  };
   export type public_Notification = {
     body: FieldOutputTypes['public']['Notification']['body'];
     createdAt: FieldOutputTypes['public']['Notification']['createdAt'];
@@ -713,11 +725,13 @@ export namespace Models {
     passwordHash: FieldOutputTypes['public']['User']['passwordHash'];
     phone: FieldOutputTypes['public']['User']['phone'];
     phoneVerifiedAt: FieldOutputTypes['public']['User']['phoneVerifiedAt'];
+    sessionsValidAfter: FieldOutputTypes['public']['User']['sessionsValidAfter'];
     twoFactorEnabled: FieldOutputTypes['public']['User']['twoFactorEnabled'];
     twoFactorSecret: FieldOutputTypes['public']['User']['twoFactorSecret'];
     updatedAt: FieldOutputTypes['public']['User']['updatedAt'];
     username: FieldOutputTypes['public']['User']['username'];
     colorBets: public_ColorBet[];
+    loginEvents: public_LoginEvent[];
     payments: public_Payment[];
     payouts: public_Payout[];
     pokerActions: public_PokerAction[];
@@ -730,6 +744,7 @@ export namespace Models {
     wallet: public_Wallet | null;
     readonly [RelationKeys]?:
       | 'colorBets'
+      | 'loginEvents'
       | 'payments'
       | 'payouts'
       | 'pokerActions'
@@ -812,6 +827,7 @@ export declare const models: {
     GameSetting: Models.public_GameSetting;
     IdempotencyKey: Models.public_IdempotencyKey;
     Kyc: Models.public_Kyc;
+    LoginEvent: Models.public_LoginEvent;
     Notification: Models.public_Notification;
     Payment: Models.public_Payment;
     PaymentGateway: Models.public_PaymentGateway;
@@ -1952,6 +1968,99 @@ type ContractBase = Omit<
                 },
               ];
               foreignKeys: readonly [];
+            };
+            readonly LoginEvent: {
+              columns: {
+                readonly createdAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly many: false;
+                };
+                readonly email: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'function';
+                    readonly expression: 'autoincrement()';
+                  };
+                  readonly many: false;
+                };
+                readonly ip: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly reason: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly success: {
+                  readonly dataType: 'pg/bool';
+                  readonly codecId: 'pg/bool@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly userAgent: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly userId: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [];
+              indexes: readonly [
+                {
+                  readonly name: 'LoginEvent_ip_createdAt_idx_ca2bb611';
+                  readonly prefix: 'LoginEvent_ip_createdAt_idx';
+                  readonly columns: readonly ['ip', 'createdAt'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'LoginEvent_userId_createdAt_idx_f726f04a';
+                  readonly prefix: 'LoginEvent_userId_createdAt_idx';
+                  readonly columns: readonly ['userId', 'createdAt'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'LoginEvent_userId_idx_a489d58a';
+                  readonly prefix: 'LoginEvent_userId_idx';
+                  readonly columns: readonly ['userId'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'LoginEvent';
+                    readonly columns: readonly ['userId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'User';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
             };
             readonly Notification: {
               columns: {
@@ -3956,6 +4065,12 @@ type ContractBase = Omit<
                   readonly nullable: true;
                   readonly many: false;
                 };
+                readonly sessionsValidAfter: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
                 readonly twoFactorEnabled: {
                   readonly dataType: 'pg/bool';
                   readonly codecId: 'pg/bool@1';
@@ -4444,6 +4559,10 @@ type ContractBase = Omit<
       readonly model: 'IdempotencyKey';
     };
     readonly Kyc: { readonly namespace: 'public' & NamespaceId; readonly model: 'Kyc' };
+    readonly LoginEvent: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'LoginEvent';
+    };
     readonly Notification: {
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'Notification';
@@ -5392,6 +5511,70 @@ type ContractBase = Omit<
                 readonly selfieUrl: { readonly column: 'selfieUrl' };
                 readonly status: { readonly column: 'status' };
                 readonly updatedAt: { readonly column: 'updatedAt' };
+                readonly userId: { readonly column: 'userId' };
+              };
+            };
+          };
+          readonly LoginEvent: {
+            readonly fields: {
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                };
+              };
+              readonly email: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly ip: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly reason: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly success: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/bool@1' };
+              };
+              readonly userAgent: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly userId: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+            };
+            readonly relations: {
+              readonly user: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
+                readonly cardinality: 'N:1';
+                readonly nullable: true;
+                readonly on: {
+                  readonly localFields: readonly ['userId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'LoginEvent';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly createdAt: { readonly column: 'createdAt' };
+                readonly email: { readonly column: 'email' };
+                readonly id: { readonly column: 'id' };
+                readonly ip: { readonly column: 'ip' };
+                readonly reason: { readonly column: 'reason' };
+                readonly success: { readonly column: 'success' };
+                readonly userAgent: { readonly column: 'userAgent' };
                 readonly userId: { readonly column: 'userId' };
               };
             };
@@ -6977,6 +7160,13 @@ type ContractBase = Omit<
                   readonly codecId: 'pg/timestamptz-string@1';
                 };
               };
+              readonly sessionsValidAfter: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                };
+              };
               readonly twoFactorEnabled: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/bool@1' };
@@ -7002,6 +7192,17 @@ type ContractBase = Omit<
                 readonly to: {
                   readonly namespace: 'public' & NamespaceId;
                   readonly model: 'ColorBet';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['userId'];
+                };
+              };
+              readonly loginEvents: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'LoginEvent';
                 };
                 readonly cardinality: '1:N';
                 readonly on: {
@@ -7134,6 +7335,7 @@ type ContractBase = Omit<
                 readonly passwordHash: { readonly column: 'passwordHash' };
                 readonly phone: { readonly column: 'phone' };
                 readonly phoneVerifiedAt: { readonly column: 'phoneVerifiedAt' };
+                readonly sessionsValidAfter: { readonly column: 'sessionsValidAfter' };
                 readonly twoFactorEnabled: { readonly column: 'twoFactorEnabled' };
                 readonly twoFactorSecret: { readonly column: 'twoFactorSecret' };
                 readonly updatedAt: { readonly column: 'updatedAt' };

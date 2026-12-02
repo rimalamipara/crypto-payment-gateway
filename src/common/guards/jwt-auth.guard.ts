@@ -9,8 +9,8 @@ import { ConfigService } from "@nestjs/config";
 import { Reflector } from "@nestjs/core";
 import { JwtService } from "@nestjs/jwt";
 
-import { CacheService } from "../../cache/cache.service.ts";
 import { PrismaService } from "../../prisma/prisma.service.ts";
+import { RolesService } from "../../roles/roles.service.ts";
 import { IS_PUBLIC_KEY } from "../decorators/public.decorator.ts";
 import type { AuthenticatedUser } from "../interfaces/authenticated-user.interface.ts";
 
@@ -18,6 +18,25 @@ interface JwtPayload {
   sub: number;
   email: string;
   roles: string[];
+  iat?: number;
+}
+
+type Live = { roles: string[]; validAfterSec: number } | null;
+const LIVE_TTL_MS = 30_000;
+const liveCache = new Map<number, { at: number; value: Live }>();
+
+/** Forget a user's cached status so a change (sign out everywhere) applies at once on this process. */
+export function forgetLiveSession(userId: number): void {
+  liveCache.delete(userId);
+}
+
+async function cached(userId: number, load: () => Promise<Live>): Promise<Live> {
+  const hit = liveCache.get(userId);
+  if (hit && Date.now() - hit.at < LIVE_TTL_MS) return hit.value;
+  const value = await load();
+  if (liveCache.size > 20_000) liveCache.clear();
+  liveCache.set(userId, { at: Date.now(), value });
+  return value;
 }
 
 @Injectable()
@@ -27,7 +46,7 @@ export class JwtAuthGuard implements CanActivate {
     @Inject(JwtService) private readonly jwtService: JwtService,
     @Inject(ConfigService) private readonly configService: ConfigService,
     @Inject(PrismaService) private readonly prisma: PrismaService,
-    @Inject(CacheService) private readonly cache: CacheService,
+    @Inject(RolesService) private readonly rolesService: RolesService,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -60,19 +79,25 @@ export class JwtAuthGuard implements CanActivate {
         secret,
       });
 
-      // A token outlives its user (deleted/deactivated); cached 30s so this is not a query per request.
-      const active = await this.cache.getOrSet(`auth:active:${payload.sub}`, 30, async () => {
+      // The token is only proof of who signed in. Status, roles and the sign-out-everywhere cutoff are
+      // read fresh (cached 30s per process, so not a query per request): a demoted admin or revoked session stops quickly.
+      const live = await cached(payload.sub, async () => {
         const u = await this.prisma.client.orm.public.User.where({ id: payload.sub })
-          .select("isActive")
+          .select("isActive", "sessionsValidAfter")
           .first();
-        return !!u?.isActive;
+        if (!u?.isActive) return null;
+        return {
+          roles: await this.rolesService.getUserRoleNames(payload.sub),
+          validAfterSec: u.sessionsValidAfter ? Math.floor(new Date(u.sessionsValidAfter).getTime() / 1000) : 0,
+        };
       });
-      if (!active) throw new UnauthorizedException("User not found or inactive");
+      if (!live) throw new UnauthorizedException("User not found or inactive");
+      if ((payload.iat ?? 0) < live.validAfterSec) throw new UnauthorizedException("Session ended, sign in again");
 
       request.user = {
         id: payload.sub,
         email: payload.email,
-        roles: payload.roles ?? [],
+        roles: live.roles,
       };
       return true;
     } catch {

@@ -7,6 +7,7 @@ import {
   Inject,
   Post,
   Req,
+  UnauthorizedException,
 } from "@nestjs/common";
 import {
   ApiBearerAuth,
@@ -18,10 +19,13 @@ import {
 } from "@nestjs/swagger";
 
 import { CurrentUser } from "../common/decorators/current-user.decorator.ts";
+import { DEFAULT_ROLES } from "../common/constants/roles.constants.ts";
+import { Roles } from "../common/decorators/roles.decorator.ts";
 import { Public } from "../common/decorators/public.decorator.ts";
 import { RateLimit } from "../common/rate-limit.ts";
 import type { AuthenticatedUser } from "../common/interfaces/authenticated-user.interface.ts";
 import { AuthService } from "./auth.service.ts";
+import { SignInsService, type ClientInfo } from "./sign-ins.service.ts";
 import {
   AuthTokensResponseDto,
   AuthUserDto,
@@ -33,10 +37,23 @@ import { PhoneSendDto, PhoneVerifyDto } from "./dto/phone.dto.ts";
 import { LoginDto } from "./dto/login.dto.ts";
 import { RegisterDto } from "./dto/register.dto.ts";
 
+interface RequestInfo {
+  ip?: string;
+  headers: Record<string, string | string[] | undefined>;
+}
+
+function clientOf(req: RequestInfo): ClientInfo {
+  const ua = req.headers["user-agent"];
+  return { ip: req.ip ?? "?", userAgent: (Array.isArray(ua) ? ua[0] : ua) ?? "" };
+}
+
 @ApiTags("auth")
 @Controller("auth")
 export class AuthController {
-  constructor(@Inject(AuthService) private readonly authService: AuthService) {}
+  constructor(
+    @Inject(AuthService) private readonly authService: AuthService,
+    @Inject(SignInsService) private readonly signIns: SignInsService,
+  ) {}
 
   @Public()
   @RateLimit(5, 60)
@@ -54,8 +71,17 @@ export class AuthController {
   @ApiOperation({ summary: "Login and receive a JWT access token" })
   @ApiOkResponse({ type: () => AuthTokensResponseDto })
   @ApiUnauthorizedResponse({ description: "Invalid credentials" })
-  login(@Body() dto: LoginDto, @Req() req: { ip?: string }) {
-    return this.authService.login(dto, req.ip);
+  async login(@Body() dto: LoginDto, @Req() req: RequestInfo) {
+    const client = clientOf(req);
+    const email = (dto.email ?? dto.phone ?? "").trim().toLowerCase();
+    try {
+      const result = await this.authService.login(dto, client.ip);
+      if ("accessToken" in result) await this.signIns.record({ userId: result.user.id, email, client, success: true });
+      return result;
+    } catch (err) {
+      if (err instanceof UnauthorizedException) await this.signIns.record({ email, client, success: false, reason: "bad_credentials" });
+      throw err;
+    }
   }
 
   @Public()
@@ -64,8 +90,10 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: "Login/register with a Google ID token" })
   @ApiOkResponse({ type: () => AuthTokensResponseDto })
-  google(@Body() dto: GoogleLoginDto) {
-    return this.authService.loginWithGoogle(dto.idToken);
+  async google(@Body() dto: GoogleLoginDto, @Req() req: RequestInfo) {
+    const result = await this.authService.loginWithGoogle(dto.idToken);
+    if ("accessToken" in result) await this.signIns.record({ userId: result.user.id, email: result.user.email, client: clientOf(req), success: true });
+    return result;
   }
 
   @Public()
@@ -74,8 +102,10 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: "Complete login with the TOTP code after a twoFactorRequired response" })
   @ApiOkResponse({ type: () => AuthTokensResponseDto })
-  twoFactorLogin(@Body() dto: TwoFactorLoginDto) {
-    return this.authService.loginWithTwoFactor(dto.twoFactorToken, dto.code);
+  async twoFactorLogin(@Body() dto: TwoFactorLoginDto, @Req() req: RequestInfo) {
+    const result = await this.authService.loginWithTwoFactor(dto.twoFactorToken, dto.code);
+    await this.signIns.record({ userId: result.user.id, email: result.user.email, client: clientOf(req), success: true });
+    return result;
   }
 
   @Post("2fa/setup")
@@ -154,6 +184,21 @@ export class AuthController {
     return this.authService.verifyPhoneCode(user.id, dto.phone, dto.code);
   }
 
+  @Post("sign-out-everywhere")
+  @HttpCode(HttpStatus.OK)
+  @ApiBearerAuth("access-token")
+  @ApiOperation({ summary: "End all sessions on every device; returns a fresh token for this one" })
+  signOutEverywhere(@CurrentUser() user: AuthenticatedUser) {
+    return this.authService.signOutEverywhere(user.id);
+  }
+
+  @Get("sign-ins")
+  @ApiBearerAuth("access-token")
+  @ApiOperation({ summary: "Recent sign-in attempts on my account (time, IP, browser)" })
+  recentSignIns(@CurrentUser() user: AuthenticatedUser) {
+    return this.signIns.recent(user.id);
+  }
+
   @Get("me")
   @ApiBearerAuth("access-token")
   @ApiOperation({ summary: "Current authenticated user profile" })
@@ -161,5 +206,19 @@ export class AuthController {
   @ApiUnauthorizedResponse({ description: "Missing or invalid token" })
   me(@CurrentUser() user: AuthenticatedUser) {
     return this.authService.getProfile(user.id);
+  }
+}
+
+@ApiTags("admin-security")
+@ApiBearerAuth("access-token")
+@Roles(DEFAULT_ROLES.ADMIN)
+@Controller("admin/security")
+export class SecurityAdminController {
+  constructor(@Inject(SignInsService) private readonly signIns: SignInsService) {}
+
+  @Get("suspicious")
+  @ApiOperation({ summary: "Recent failed sign-ins and IPs with 5+ failures (last 24h)" })
+  suspicious() {
+    return this.signIns.suspicious(24);
   }
 }

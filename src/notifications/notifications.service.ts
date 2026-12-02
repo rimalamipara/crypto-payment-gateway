@@ -8,6 +8,7 @@ export const NOTIFICATION_TYPE = {
   BET_RESULT: "bet_result",
   KYC: "kyc",
   SUPPORT: "support",
+  SECURITY: "security",
 } as const;
 
 @Injectable()

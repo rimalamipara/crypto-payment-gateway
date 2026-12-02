@@ -11,6 +11,7 @@ import { ConfigService } from "@nestjs/config";
 import { JwtService } from "@nestjs/jwt";
 import * as bcrypt from "bcrypt";
 
+import { forgetLiveSession } from "../common/guards/jwt-auth.guard.ts";
 import { limiter, tooMany } from "../common/rate-limit.ts";
 
 import { PrismaService } from "../prisma/prisma.service.ts";
@@ -390,6 +391,16 @@ export class AuthService {
       name: user.name ?? null,
       roles,
     });
+  }
+
+  /** Ends every session of this user (all devices), then signs the caller back in with a fresh token. */
+  async signOutEverywhere(userId: number): Promise<AuthTokensResponse> {
+    const users = this.prisma.client.orm.public.User;
+    const user = await users.where({ id: userId }).first();
+    if (!user || !user.isActive) throw new UnauthorizedException("User not found or inactive");
+    await users.where({ id: userId }).update({ sessionsValidAfter: new Date().toISOString() });
+    forgetLiveSession(userId);
+    return this.issueFor(user);
   }
 
   async getProfile(userId: number): Promise<AuthUserView> {

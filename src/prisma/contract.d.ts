@@ -23,7 +23,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'de2a770aa142da6c88ceb1e069a7a25a2bf928ea08c3c8d3d37997d88a6b4112'>;
+  StorageHashBase<'f93a47628e60dde645ea0bcac840fafa1af1208faf0ebd239c05110923d7d4f4'>;
 export type ExecutionHash =
   ExecutionHashBase<'d3d1f20a75344afb3e06a0ae9187bbce9af395e83ed232d6fb0306eacde73cc5'>;
 export type ProfileHash =
@@ -364,6 +364,13 @@ export namespace Models {
     id: FieldOutputTypes['public']['EmailOtp']['id'];
     updatedAt: FieldOutputTypes['public']['EmailOtp']['updatedAt'];
     userId: FieldOutputTypes['public']['EmailOtp']['userId'];
+    readonly [RelationKeys]?: never;
+  };
+  export type public_Favorite = {
+    createdAt: FieldOutputTypes['public']['Favorite']['createdAt'];
+    game: FieldOutputTypes['public']['Favorite']['game'];
+    id: FieldOutputTypes['public']['Favorite']['id'];
+    userId: FieldOutputTypes['public']['Favorite']['userId'];
     readonly [RelationKeys]?: never;
   };
   export type public_GameSetting = {
@@ -764,6 +771,7 @@ export declare const models: {
     ColorBet: Models.public_ColorBet;
     ColorRound: Models.public_ColorRound;
     EmailOtp: Models.public_EmailOtp;
+    Favorite: Models.public_Favorite;
     GameSetting: Models.public_GameSetting;
     Kyc: Models.public_Kyc;
     Notification: Models.public_Notification;
@@ -1480,6 +1488,43 @@ type ContractBase = Omit<
               };
               primaryKey: { readonly columns: readonly ['id'] };
               uniques: readonly [{ readonly columns: readonly ['userId'] }];
+              indexes: readonly [];
+              foreignKeys: readonly [];
+            };
+            readonly Favorite: {
+              columns: {
+                readonly createdAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly many: false;
+                };
+                readonly game: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'function';
+                    readonly expression: 'autoincrement()';
+                  };
+                  readonly many: false;
+                };
+                readonly userId: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [{ readonly columns: readonly ['userId', 'game'] }];
               indexes: readonly [];
               foreignKeys: readonly [];
             };
@@ -4126,6 +4171,7 @@ type ContractBase = Omit<
       readonly model: 'ColorRound';
     };
     readonly EmailOtp: { readonly namespace: 'public' & NamespaceId; readonly model: 'EmailOtp' };
+    readonly Favorite: { readonly namespace: 'public' & NamespaceId; readonly model: 'Favorite' };
     readonly GameSetting: {
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'GameSetting';
@@ -4719,6 +4765,40 @@ type ContractBase = Omit<
                 readonly expiresAt: { readonly column: 'expiresAt' };
                 readonly id: { readonly column: 'id' };
                 readonly updatedAt: { readonly column: 'updatedAt' };
+                readonly userId: { readonly column: 'userId' };
+              };
+            };
+          };
+          readonly Favorite: {
+            readonly fields: {
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                };
+              };
+              readonly game: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly userId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+            };
+            readonly relations: Record<string, never>;
+            readonly storage: {
+              readonly table: 'Favorite';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly createdAt: { readonly column: 'createdAt' };
+                readonly game: { readonly column: 'game' };
+                readonly id: { readonly column: 'id' };
                 readonly userId: { readonly column: 'userId' };
               };
             };

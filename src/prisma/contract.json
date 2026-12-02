@@ -28,6 +28,10 @@
       "model": "EmailOtp",
       "namespace": "public"
     },
+    "Favorite": {
+      "model": "Favorite",
+      "namespace": "public"
+    },
     "GameSetting": {
       "model": "GameSetting",
       "namespace": "public"
@@ -1004,6 +1008,57 @@
               },
               "namespaceId": "public",
               "table": "EmailOtp"
+            }
+          },
+          "Favorite": {
+            "fields": {
+              "createdAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-string@1",
+                  "kind": "scalar"
+                }
+              },
+              "game": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "userId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {},
+            "storage": {
+              "fields": {
+                "createdAt": {
+                  "column": "createdAt"
+                },
+                "game": {
+                  "column": "game"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "userId": {
+                  "column": "userId"
+                }
+              },
+              "namespaceId": "public",
+              "table": "Favorite"
             }
           },
           "GameSetting": {
@@ -5217,6 +5272,53 @@
                 }
               ]
             },
+            "Favorite": {
+              "columns": {
+                "createdAt": {
+                  "codecId": "pg/timestamptz-string@1",
+                  "dataType": "pg/timestamptz",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false
+                },
+                "game": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "id": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "default": {
+                    "expression": "autoincrement()",
+                    "kind": "function"
+                  },
+                  "nullable": false
+                },
+                "userId": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [],
+              "indexes": [],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": [
+                {
+                  "columns": [
+                    "userId",
+                    "game"
+                  ]
+                }
+              ]
+            },
             "GameSetting": {
               "columns": {
                 "createdAt": {
@@ -8141,7 +8243,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "de2a770aa142da6c88ceb1e069a7a25a2bf928ea08c3c8d3d37997d88a6b4112"
+    "storageHash": "f93a47628e60dde645ea0bcac840fafa1af1208faf0ebd239c05110923d7d4f4"
   },
   "execution": {
     "executionHash": "d3d1f20a75344afb3e06a0ae9187bbce9af395e83ed232d6fb0306eacde73cc5",

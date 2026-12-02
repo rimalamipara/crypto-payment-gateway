@@ -21,7 +21,7 @@ export class ProfileService {
   async get(userId: number) {
     const u = await this.users
       .where({ id: userId })
-      .select("id", "email", "username", "name", "phone", "phoneVerifiedAt", "emailVerifiedAt", "country", "avatarUrl", "createdAt")
+      .select("id", "email", "username", "name", "phone", "phoneVerifiedAt", "emailVerifiedAt", "twoFactorEnabled", "country", "avatarUrl", "createdAt")
       .first();
     if (!u) throw new NotFoundException("User not found");
     return u;

@@ -23,9 +23,9 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'2db2caede48ca604a69bbb3a4605560a8ee813be96a2fbb2cbd760451432d24b'>;
+  StorageHashBase<'de2a770aa142da6c88ceb1e069a7a25a2bf928ea08c3c8d3d37997d88a6b4112'>;
 export type ExecutionHash =
-  ExecutionHashBase<'4b70db638d3aa6f2aa058520d041e6b6d81a95ee3e1e59ad4c2b06e99b3c094e'>;
+  ExecutionHashBase<'d3d1f20a75344afb3e06a0ae9187bbce9af395e83ed232d6fb0306eacde73cc5'>;
 export type ProfileHash =
   ProfileHashBase<'3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2'>;
 
@@ -600,6 +600,24 @@ export namespace Models {
     seats: public_RummySeat[];
     readonly [RelationKeys]?: 'hands' | 'seats';
   };
+  export type public_SupportMessage = {
+    authorId: FieldOutputTypes['public']['SupportMessage']['authorId'];
+    body: FieldOutputTypes['public']['SupportMessage']['body'];
+    createdAt: FieldOutputTypes['public']['SupportMessage']['createdAt'];
+    id: FieldOutputTypes['public']['SupportMessage']['id'];
+    isStaff: FieldOutputTypes['public']['SupportMessage']['isStaff'];
+    ticketId: FieldOutputTypes['public']['SupportMessage']['ticketId'];
+    readonly [RelationKeys]?: never;
+  };
+  export type public_SupportTicket = {
+    createdAt: FieldOutputTypes['public']['SupportTicket']['createdAt'];
+    id: FieldOutputTypes['public']['SupportTicket']['id'];
+    status: FieldOutputTypes['public']['SupportTicket']['status'];
+    subject: FieldOutputTypes['public']['SupportTicket']['subject'];
+    updatedAt: FieldOutputTypes['public']['SupportTicket']['updatedAt'];
+    userId: FieldOutputTypes['public']['SupportTicket']['userId'];
+    readonly [RelationKeys]?: never;
+  };
   export type public_TeenPattiHand = {
     endedAt: FieldOutputTypes['public']['TeenPattiHand']['endedAt'];
     handNo: FieldOutputTypes['public']['TeenPattiHand']['handNo'];
@@ -763,6 +781,8 @@ export declare const models: {
     RummyHand: Models.public_RummyHand;
     RummySeat: Models.public_RummySeat;
     RummyTable: Models.public_RummyTable;
+    SupportMessage: Models.public_SupportMessage;
+    SupportTicket: Models.public_SupportTicket;
     TeenPattiHand: Models.public_TeenPattiHand;
     TeenPattiSeat: Models.public_TeenPattiSeat;
     TeenPattiTable: Models.public_TeenPattiTable;
@@ -3115,6 +3135,132 @@ type ContractBase = Omit<
               ];
               foreignKeys: readonly [];
             };
+            readonly SupportMessage: {
+              columns: {
+                readonly authorId: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly body: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly createdAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'function';
+                    readonly expression: 'autoincrement()';
+                  };
+                  readonly many: false;
+                };
+                readonly isStaff: {
+                  readonly dataType: 'pg/bool';
+                  readonly codecId: 'pg/bool@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/bool@1', false>;
+                  };
+                  readonly many: false;
+                };
+                readonly ticketId: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [];
+              indexes: readonly [
+                {
+                  readonly name: 'SupportMessage_ticketId_idx_2fe526c3';
+                  readonly prefix: 'SupportMessage_ticketId_idx';
+                  readonly columns: readonly ['ticketId'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [];
+            };
+            readonly SupportTicket: {
+              columns: {
+                readonly createdAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'function';
+                    readonly expression: 'autoincrement()';
+                  };
+                  readonly many: false;
+                };
+                readonly status: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/text@1', 'open'>;
+                  };
+                  readonly many: false;
+                };
+                readonly subject: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly updatedAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly userId: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [];
+              indexes: readonly [
+                {
+                  readonly name: 'SupportTicket_status_idx_e98638ab';
+                  readonly prefix: 'SupportTicket_status_idx';
+                  readonly columns: readonly ['status'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'SupportTicket_userId_idx_a489d58a';
+                  readonly prefix: 'SupportTicket_userId_idx';
+                  readonly columns: readonly ['userId'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [];
+            };
             readonly TeenPattiHand: {
               columns: {
                 readonly endedAt: {
@@ -4020,6 +4166,14 @@ type ContractBase = Omit<
     readonly RummyTable: {
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'RummyTable';
+    };
+    readonly SupportMessage: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'SupportMessage';
+    };
+    readonly SupportTicket: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'SupportTicket';
     };
     readonly TeenPattiHand: {
       readonly namespace: 'public' & NamespaceId;
@@ -5903,6 +6057,97 @@ type ContractBase = Omit<
               };
             };
           };
+          readonly SupportMessage: {
+            readonly fields: {
+              readonly authorId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly body: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly isStaff: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/bool@1' };
+              };
+              readonly ticketId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+            };
+            readonly relations: Record<string, never>;
+            readonly storage: {
+              readonly table: 'SupportMessage';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly authorId: { readonly column: 'authorId' };
+                readonly body: { readonly column: 'body' };
+                readonly createdAt: { readonly column: 'createdAt' };
+                readonly id: { readonly column: 'id' };
+                readonly isStaff: { readonly column: 'isStaff' };
+                readonly ticketId: { readonly column: 'ticketId' };
+              };
+            };
+          };
+          readonly SupportTicket: {
+            readonly fields: {
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly status: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly subject: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly updatedAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                };
+              };
+              readonly userId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+            };
+            readonly relations: Record<string, never>;
+            readonly storage: {
+              readonly table: 'SupportTicket';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly createdAt: { readonly column: 'createdAt' };
+                readonly id: { readonly column: 'id' };
+                readonly status: { readonly column: 'status' };
+                readonly subject: { readonly column: 'subject' };
+                readonly updatedAt: { readonly column: 'updatedAt' };
+                readonly userId: { readonly column: 'userId' };
+              };
+            };
+          };
           readonly TeenPattiHand: {
             readonly fields: {
               readonly endedAt: {
@@ -6843,6 +7088,15 @@ type ContractBase = Omit<
           readonly onUpdate: { readonly id: 'timestamptzStringNow'; readonly kind: 'generator' };
           readonly ref: {
             readonly entry: 'RummyTable';
+            readonly field: 'updatedAt';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: { readonly id: 'timestamptzStringNow'; readonly kind: 'generator' };
+          readonly onUpdate: { readonly id: 'timestamptzStringNow'; readonly kind: 'generator' };
+          readonly ref: {
+            readonly entry: 'SupportTicket';
             readonly field: 'updatedAt';
             readonly namespace: 'public';
           };

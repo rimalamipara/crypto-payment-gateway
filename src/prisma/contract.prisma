@@ -540,3 +540,28 @@ model ResponsibleGambling {
   createdAt            TimestamptzString @default(now())
   updatedAt            temporal.updatedAtString()
 }
+
+/// Support ticket raised by a user. status: open (waiting on staff) | answered | closed.
+model SupportTicket {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  subject   String
+  status    String   @default("open")
+  createdAt TimestamptzString @default(now())
+  updatedAt temporal.updatedAtString()
+
+  @@index([userId])
+  @@index([status])
+}
+
+/// One message in a ticket thread (user or staff).
+model SupportMessage {
+  id        Int      @id @default(autoincrement())
+  ticketId  Int
+  authorId  Int
+  isStaff   Boolean  @default(false)
+  body      String
+  createdAt TimestamptzString @default(now())
+
+  @@index([ticketId])
+}

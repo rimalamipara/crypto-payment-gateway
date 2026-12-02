@@ -180,10 +180,24 @@
                   "kind": "scalar"
                 }
               },
+              "endsAt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-string@1",
+                  "kind": "scalar"
+                }
+              },
               "id": {
                 "nullable": false,
                 "type": {
                   "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "startsAt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-string@1",
                   "kind": "scalar"
                 }
               },
@@ -207,8 +221,14 @@
                 "createdAt": {
                   "column": "createdAt"
                 },
+                "endsAt": {
+                  "column": "endsAt"
+                },
                 "id": {
                   "column": "id"
+                },
+                "startsAt": {
+                  "column": "startsAt"
                 },
                 "title": {
                   "column": "title"
@@ -4882,6 +4902,11 @@
                   },
                   "nullable": false
                 },
+                "endsAt": {
+                  "codecId": "pg/timestamptz-string@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": true
+                },
                 "id": {
                   "codecId": "pg/int4@1",
                   "dataType": "pg/int4",
@@ -4890,6 +4915,11 @@
                     "kind": "function"
                   },
                   "nullable": false
+                },
+                "startsAt": {
+                  "codecId": "pg/timestamptz-string@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": true
                 },
                 "title": {
                   "codecId": "pg/text@1",
@@ -8745,7 +8775,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "454dcb527e94434fbf19eb153d4f11f8b864fe61aef891e5aabe1e6c8eec89f2"
+    "storageHash": "e71b1c85b7506a459911a2dbed0badffaa34ad38e21570d5a587d34103fc7649"
   },
   "execution": {
     "executionHash": "8d3967f8b4f61e3fba324406469826e8e911211b3f036e8bdcc3089df0d2b981",

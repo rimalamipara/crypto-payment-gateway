@@ -582,6 +582,9 @@ model Announcement {
   title     String
   body      String
   active    Boolean  @default(true)
+  /// Optional window: shown from startsAt (when set) until endsAt (when set).
+  startsAt  TimestamptzString?
+  endsAt    TimestamptzString?
   createdAt TimestamptzString @default(now())
 }
 

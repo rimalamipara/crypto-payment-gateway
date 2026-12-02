@@ -15,11 +15,13 @@ import {
   Put,
 } from "@nestjs/common";
 import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
-import { IsBoolean, IsString, MaxLength, MinLength } from "class-validator";
+import { IsBoolean, IsISO8601, IsOptional, IsString, MaxLength, MinLength } from "class-validator";
 
 import { DEFAULT_ROLES } from "../common/constants/roles.constants.ts";
 import { Roles } from "../common/decorators/roles.decorator.ts";
 import { PrismaService } from "../prisma/prisma.service.ts";
+import { pgQuery } from "../wallet/wallet.atomic.ts";
+import { parseSchedule } from "./announcements.rules.ts";
 
 class CreateAnnouncementDto {
   @IsString() @MinLength(3) @MaxLength(120)
@@ -27,6 +29,14 @@ class CreateAnnouncementDto {
 
   @IsString() @MinLength(1) @MaxLength(2000)
   body!: string;
+
+  /** Optional: show from this time (ISO 8601). */
+  @IsOptional() @IsISO8601()
+  startsAt?: string;
+
+  /** Optional: hide after this time (ISO 8601). */
+  @IsOptional() @IsISO8601()
+  endsAt?: string;
 }
 
 class SetActiveDto {
@@ -49,13 +59,13 @@ export class AnnouncementsService {
     return this.prisma.client.orm.public.Announcement;
   }
 
-  /** What users see: active ones, newest first. */
+  /** What users see: active ones inside their window, newest first. */
   listActive() {
-    return this.orm
-      .where({ active: true })
-      .orderBy((a) => a.id.desc())
-      .limit(20)
-      .all();
+    return pgQuery(
+      `SELECT id, title, body, active, "startsAt", "endsAt", "createdAt" FROM "Announcement"
+        WHERE active AND ("startsAt" IS NULL OR "startsAt" <= now()) AND ("endsAt" IS NULL OR "endsAt" > now())
+        ORDER BY id DESC LIMIT 20`,
+    );
   }
 
   listAll() {
@@ -66,7 +76,15 @@ export class AnnouncementsService {
   }
 
   create(dto: CreateAnnouncementDto) {
-    return this.orm.create({ title: need(dto.title, "title", 3, 120), body: need(dto.body, "body", 1, 2000), active: true });
+    const when = parseSchedule(dto.startsAt, dto.endsAt);
+    if ("error" in when) throw new BadRequestException(when.error);
+    return this.orm.create({
+      title: need(dto.title, "title", 3, 120),
+      body: need(dto.body, "body", 1, 2000),
+      active: true,
+      startsAt: when.startsAt,
+      endsAt: when.endsAt,
+    });
   }
 
   async setActive(id: number, active: boolean) {

@@ -23,7 +23,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'f93a47628e60dde645ea0bcac840fafa1af1208faf0ebd239c05110923d7d4f4'>;
+  StorageHashBase<'5200e7cbfd27cf1c39a0b348a49d1213a561c02483361a31dd03f37a5bf373d8'>;
 export type ExecutionHash =
   ExecutionHashBase<'d3d1f20a75344afb3e06a0ae9187bbce9af395e83ed232d6fb0306eacde73cc5'>;
 export type ProfileHash =
@@ -270,6 +270,14 @@ export type StorageColumnInputTypes = ColumnTypesFromStorage<
 >;
 
 export namespace Models {
+  export type public_Announcement = {
+    active: FieldOutputTypes['public']['Announcement']['active'];
+    body: FieldOutputTypes['public']['Announcement']['body'];
+    createdAt: FieldOutputTypes['public']['Announcement']['createdAt'];
+    id: FieldOutputTypes['public']['Announcement']['id'];
+    title: FieldOutputTypes['public']['Announcement']['title'];
+    readonly [RelationKeys]?: never;
+  };
   export type public_ApiEventLog = {
     category: FieldOutputTypes['public']['ApiEventLog']['category'];
     channel: FieldOutputTypes['public']['ApiEventLog']['channel'];
@@ -765,6 +773,7 @@ export namespace Models {
 
 export declare const models: {
   public: {
+    Announcement: Models.public_Announcement;
     ApiEventLog: Models.public_ApiEventLog;
     ApiRequestLog: Models.public_ApiRequestLog;
     AppSetting: Models.public_AppSetting;
@@ -820,6 +829,53 @@ type ContractBase = Omit<
         readonly kind: 'postgres-schema';
         readonly entries: {
           readonly table: {
+            readonly Announcement: {
+              columns: {
+                readonly active: {
+                  readonly dataType: 'pg/bool';
+                  readonly codecId: 'pg/bool@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/bool@1', true>;
+                  };
+                  readonly many: false;
+                };
+                readonly body: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly createdAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'function';
+                    readonly expression: 'autoincrement()';
+                  };
+                  readonly many: false;
+                };
+                readonly title: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [];
+              indexes: readonly [];
+              foreignKeys: readonly [];
+            };
             readonly ApiEventLog: {
               columns: {
                 readonly category: {
@@ -4153,6 +4209,10 @@ type ContractBase = Omit<
   readonly target: 'postgres';
   readonly targetFamily: 'sql';
   readonly roots: {
+    readonly Announcement: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'Announcement';
+    };
     readonly ApiEventLog: {
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'ApiEventLog';
@@ -4249,6 +4309,45 @@ type ContractBase = Omit<
     readonly namespaces: {
       readonly public: {
         readonly models: {
+          readonly Announcement: {
+            readonly fields: {
+              readonly active: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/bool@1' };
+              };
+              readonly body: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly title: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+            };
+            readonly relations: Record<string, never>;
+            readonly storage: {
+              readonly table: 'Announcement';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly active: { readonly column: 'active' };
+                readonly body: { readonly column: 'body' };
+                readonly createdAt: { readonly column: 'createdAt' };
+                readonly id: { readonly column: 'id' };
+                readonly title: { readonly column: 'title' };
+              };
+            };
+          };
           readonly ApiEventLog: {
             readonly fields: {
               readonly category: {

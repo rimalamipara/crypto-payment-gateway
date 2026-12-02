@@ -575,3 +575,12 @@ model Favorite {
 
   @@unique([userId, game])
 }
+
+/// Platform-wide announcement posted by an admin, shown to every user while active.
+model Announcement {
+  id        Int      @id @default(autoincrement())
+  title     String
+  body      String
+  active    Boolean  @default(true)
+  createdAt TimestamptzString @default(now())
+}

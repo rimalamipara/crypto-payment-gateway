@@ -28,6 +28,7 @@ import { NotificationsModule } from "./notifications/notifications.module.ts";
 import { SupportModule } from "./support/support.module.ts";
 import { FavoritesModule } from "./favorites/favorites.module.ts";
 import { FinanceModule } from "./finance/finance.module.ts";
+import { ReportsModule } from "./reports/reports.module.ts";
 import { AnnouncementsModule } from "./announcements/announcements.module.ts";
 import { ResponsibleGamblingModule } from "./responsible-gambling/rg.module.ts";
 import { DashboardModule } from "./dashboard/dashboard.module.ts";
@@ -55,6 +56,7 @@ import { WalletModule } from "./wallet/wallet.module.ts";
     FavoritesModule,
     AnnouncementsModule,
     FinanceModule,
+    ReportsModule,
     KycModule,
     AppSettingsModule,
     WalletModule,

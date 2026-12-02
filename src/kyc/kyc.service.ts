@@ -4,13 +4,16 @@ import {
   ForbiddenException,
   Inject,
   Injectable,
+  Logger,
   NotFoundException,
 } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
+import type { OnModuleDestroy, OnModuleInit } from "@nestjs/common";
 
 import { AppSettingsService } from "../app-settings/app-settings.service.ts";
 import { NOTIFICATION_TYPE, NotificationsService } from "../notifications/notifications.service.ts";
 import { PrismaService } from "../prisma/prisma.service.ts";
+import { pgQuery } from "../wallet/wallet.atomic.ts";
 import type { SubmitKycDto } from "./dto/kyc.dto.ts";
 import { isAdult, isValidKycImage } from "./kyc.rules.ts";
 
@@ -21,13 +24,49 @@ const LIGHT_COLUMNS = [
 ] as const;
 
 @Injectable()
-export class KycService {
+export class KycService implements OnModuleInit, OnModuleDestroy {
+  private readonly logger = new Logger(KycService.name);
+  private purgeTimer?: ReturnType<typeof setInterval>;
+
   constructor(
     @Inject(PrismaService) private readonly prisma: PrismaService,
     @Inject(ConfigService) private readonly config: ConfigService,
     @Inject(NotificationsService) private readonly notifications: NotificationsService,
     @Inject(AppSettingsService) private readonly settings: AppSettingsService,
   ) {}
+
+  onModuleInit(): void {
+    if (this.retentionDays() <= 0) return;
+    const run = () => void this.purgeOldPhotos().catch((err) => this.logger.warn(`KYC photo purge failed: ${String(err)}`));
+    run();
+    this.purgeTimer = setInterval(run, 60 * 60 * 1000);
+    this.purgeTimer.unref();
+  }
+
+  onModuleDestroy(): void {
+    clearInterval(this.purgeTimer);
+  }
+
+  /** Days to keep ID photos after a decision. 0 turns the purge off. Default 30. */
+  private retentionDays(): number {
+    const n = Number(this.config.get("KYC_PHOTO_RETENTION_DAYS") ?? 30);
+    return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
+  }
+
+  /** Blanks the photos of decided submissions older than the retention period. The record and decision stay. */
+  async purgeOldPhotos(): Promise<number> {
+    const days = this.retentionDays();
+    if (days <= 0) return 0;
+    const rows = await pgQuery<{ id: number }>(
+      `UPDATE "Kyc" SET "docFrontUrl" = '', "docBackUrl" = NULL, "selfieUrl" = ''
+        WHERE status IN ('approved','rejected') AND "reviewedAt" < now() - make_interval(days => $1)
+          AND ("docFrontUrl" <> '' OR "selfieUrl" <> '' OR "docBackUrl" IS NOT NULL)
+        RETURNING id`,
+      [days],
+    );
+    if (rows.length) this.logger.log(`Deleted ID photos of ${rows.length} reviewed KYC submission(s)`);
+    return rows.length;
+  }
 
   private get kyc() {
     return this.prisma.client.orm.public.Kyc;

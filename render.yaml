@@ -74,5 +74,7 @@ services:
         sync: false
       - key: KYC_REQUIRED_FOR_WITHDRAWAL # "true" blocks withdrawals until KYC is approved
         value: "false"
+      - key: KYC_PHOTO_RETENTION_DAYS # days to keep ID photos after approve/reject; 0 keeps them forever
+        value: "30"
       - key: REDIS_URL # optional response cache; the app runs fine without it
         sync: false

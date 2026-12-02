@@ -179,6 +179,10 @@ export class PokerGateway
       return { ok: false };
     }
     try {
+      // Socket bodies bypass the HTTP ValidationPipe, so check the shape here.
+      if (body?.amount !== undefined && (typeof body.amount !== "number" || !Number.isFinite(body.amount))) {
+        throw new Error("Invalid amount");
+      }
       await this.poker.applyPlayerAction(
         Number(body.tableId),
         user.id,

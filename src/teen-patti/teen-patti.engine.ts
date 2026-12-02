@@ -385,6 +385,23 @@ export function applyAction(
   return advanceAfterAction(state);
 }
 
+/**
+ * A player leaves the hand (cash-out) whether or not it is their turn. Setting
+ * `packed` by hand left a heads-up hand with one player and no way to finish it.
+ * The turn only moves if it was theirs; a finished hand is returned for settling.
+ */
+export function forcePack(state: TeenPattiHandState, userId: number): ApplyActionResult {
+  const p = state.players.find((x) => x.userId === userId);
+  if (!p) return { ok: false, error: "Player not in hand" };
+  if (p.packed) return { ok: true, state, handOver: false };
+  p.packed = true;
+  state.actionHistory.push({ userId, action: "pack", amount: 0 });
+  if (state.actingSeat === p.seatIndex || activePlayers(state).length <= 1) {
+    return advanceAfterAction(state);
+  }
+  return { ok: true, state, handOver: false };
+}
+
 // ── Internal helpers ──────────────────────────────────────────────────────────
 
 function activePlayers(state: TeenPattiHandState): TeenPattiPlayer[] {

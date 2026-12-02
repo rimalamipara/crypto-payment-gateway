@@ -15,7 +15,11 @@
  */
 
 import { randomBytes } from "node:crypto";
-import { RUMMY_MAX_POINTS } from "./rummy.constants.ts";
+import {
+  RUMMY_EARLY_DROP_POINTS,
+  RUMMY_MAX_POINTS,
+  RUMMY_MIDDLE_DROP_POINTS,
+} from "./rummy.constants.ts";
 
 // ─── Card helpers ──────────────────────────────────────────────────────────────
 
@@ -93,11 +97,16 @@ export function isPureSequence(cards: Card[]): boolean {
   if (cards.length < 3) return false;
   const suit = cardSuit(cards[0]!);
   if (!cards.every((c) => cardSuit(c) === suit)) return false;
-  const orders = cards.map(rankOrder).sort((a, b) => a - b);
-  for (let i = 1; i < orders.length; i += 1) {
-    if (orders[i]! - orders[i - 1]! !== 1) return false;
-  }
-  return true;
+  const run = (orders: number[]) => {
+    orders.sort((a, b) => a - b);
+    for (let i = 1; i < orders.length; i += 1) {
+      if (orders[i]! - orders[i - 1]! !== 1) return false;
+    }
+    return true;
+  };
+  const orders = cards.map(rankOrder);
+  // Ace is low (A-2-3) or high (Q-K-A), never both, so K-A-2 stays invalid.
+  return run([...orders]) || (orders.includes(1) && run(orders.map((o) => (o === 1 ? 14 : o))));
 }
 
 /** Returns true if cards form a set (same rank, different suits, 3-4 cards) */
@@ -182,6 +191,8 @@ export interface RummyPlayer {
   stack: number; // current USD stack
   hand: Card[]; // 13 cards in hand
   drew: boolean; // drawn this turn?
+  /** Has drawn at least once this hand (separates a first drop from a middle drop). */
+  hasDrawn?: boolean;
   dropped: boolean;
   dropPenalty: number; // 0 = still in, 20 = early drop, 40 = middle drop
   declaredValid: boolean;
@@ -224,6 +235,7 @@ export function startHand(input: {
     stack: s.stack,
     hand: [],
     drew: false,
+    hasDrawn: false,
     dropped: false,
     dropPenalty: 0,
     declaredValid: false,
@@ -284,14 +296,22 @@ export interface RummyHandResult {
   losers: Array<{ userId: number; rawPoints: number; cappedPoints: number; loss: number }>;
 }
 
+/** First drop (before your first draw of the hand) costs 20, a middle drop 40. */
+export function dropPenaltyFor(p: Pick<RummyPlayer, "drew" | "hasDrawn">): number {
+  return p.hasDrawn || p.drew ? RUMMY_MIDDLE_DROP_POINTS : RUMMY_EARLY_DROP_POINTS;
+}
+
 function nextSeat(state: RummyHandState, fromSeat: number): number | null {
-  const active = state.turnOrder.filter((si) => {
+  const order = state.turnOrder;
+  const start = order.indexOf(fromSeat);
+  // Walk the table order from the seat after fromSeat, so the turn still passes to
+  // the next seat when fromSeat has just dropped (it is no longer an active seat).
+  for (let step = 1; step <= order.length; step += 1) {
+    const si = order[(start + step) % order.length]!;
     const p = state.players.find((x) => x.seatIndex === si);
-    return p && !p.dropped && !p.declaredValid;
-  });
-  if (active.length === 0) return null;
-  const idx = active.indexOf(fromSeat);
-  return active[(idx + 1) % active.length] ?? null;
+    if (p && !p.dropped && !p.declaredValid) return si;
+  }
+  return null;
 }
 
 export function applyAction(
@@ -309,10 +329,8 @@ export function applyAction(
   if (player.dropped) return { ok: false, error: "You have already dropped" };
 
   if (input.type === "drop") {
-    // Early drop: before drawing; middle drop: after at least one turn drawn
-    const isEarly = !player.drew;
+    player.dropPenalty = dropPenaltyFor(player);
     player.dropped = true;
-    player.dropPenalty = isEarly ? 20 : 40;
     player.finalPoints = player.dropPenalty;
 
     const remaining = activePlayers(state);
@@ -342,6 +360,7 @@ export function applyAction(
     const card = state.closedDeck.pop()!;
     player.hand.push(card);
     player.drew = true;
+    player.hasDrawn = true;
     return { ok: true, state, handOver: false };
   }
 
@@ -351,6 +370,7 @@ export function applyAction(
     const card = state.discardPile.pop()!;
     player.hand.push(card);
     player.drew = true;
+    player.hasDrawn = true;
     return { ok: true, state, handOver: false };
   }
 
@@ -458,7 +478,8 @@ function finishHand(
       rawPoints = scoreHand(p.hand);
     }
     const capped = cappedScore(rawPoints);
-    const loss = capped * state.pointValue;
+    // A loser can only pay what is on their stack, or the winner would be credited chips that never existed.
+    const loss = Math.min(capped * state.pointValue, p.stack);
     p.finalPoints = rawPoints;
     totalLoss += loss;
     losers.push({ userId: p.userId, rawPoints, cappedPoints: capped, loss });
@@ -521,6 +542,7 @@ export function applyTimeoutSkip(
     const drawn = state.closedDeck.pop()!;
     player.hand.push(drawn);
     player.drew = true;
+    player.hasDrawn = true;
     // Pure skip: put back the auto-drawn card.
     discardCard = drawn;
   } else {

@@ -18,6 +18,7 @@ import type {
 } from "./dto/teen-patti.dto.ts";
 import {
   applyAction,
+  forcePack,
   legalActions,
   publicPlayerView,
   startHand,
@@ -253,13 +254,10 @@ export class TeenPattiService extends EventEmitter implements OnModuleInit {
           try {
             await this.applyPlayerAction(tableId, userId, "pack");
           } catch {
-            if (live.hand) {
-              const p = live.hand.players.find((x) => x.userId === userId);
-              if (p) p.packed = true;
-            }
+            await this.forcePackNow(tableId, userId);
           }
-        } else if (live.hand) {
-          player.packed = true;
+        } else {
+          await this.forcePackNow(tableId, userId);
         }
       }
 
@@ -299,6 +297,21 @@ export class TeenPattiService extends EventEmitter implements OnModuleInit {
     const state = await this.buildTableState(tableId, userId);
     this.emitRoom({ type: "table_state", tableId, payload: state });
     return { cashOutUsd: "0", table: state };
+  }
+
+  /** Leaving out of turn: pack through the engine so a hand with one player left is settled. */
+  private async forcePackNow(tableId: number, userId: number): Promise<void> {
+    const live = this.getLive(tableId);
+    if (!live.hand) return;
+    const turnBefore = live.hand.actingSeat;
+    const r = forcePack(live.hand, userId);
+    if (!r.ok) return;
+    if (r.handOver && r.result) {
+      await this.settleHand(tableId, r.result);
+      return;
+    }
+    if (live.hand.actingSeat !== turnBefore) this.scheduleTurnTimeout(tableId);
+    this.broadcastTableState(tableId);
   }
 
   private readonly startChains = new Map<number, Promise<unknown>>();

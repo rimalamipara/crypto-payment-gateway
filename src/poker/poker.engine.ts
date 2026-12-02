@@ -6,7 +6,7 @@
  * chip math uses integer cents to satisfy §1 / §12.
  */
 
-import { randomBytes } from "node:crypto";
+import { randomInt } from "node:crypto";
 
 import {
   compareHands,
@@ -131,12 +131,11 @@ export function createDeck(): string[] {
   return deck;
 }
 
-/** Fisher–Yates with CSPRNG (§2.2). */
+/** Fisher–Yates with CSPRNG (§2.2). randomInt rejects out-of-range draws, so there is no modulo bias. */
 export function shuffleDeck(deck: string[]): string[] {
   const arr = [...deck];
   for (let i = arr.length - 1; i > 0; i -= 1) {
-    const buf = randomBytes(4);
-    const j = buf.readUInt32BE(0) % (i + 1);
+    const j = randomInt(i + 1);
     [arr[i], arr[j]] = [arr[j]!, arr[i]!];
   }
   return arr;
@@ -166,10 +165,9 @@ function nextOccupiedSeat(
   if (seats.length === 0) return null;
   let idx = seats.indexOf(fromSeat);
   if (idx < 0) {
-    // fromSeat may be a dead button (empty). Start just after it.
-    idx = seats.findIndex((s) => s > fromSeat);
-    if (idx < 0) idx = 0;
-    else idx = (idx - 1 + seats.length) % seats.length;
+    // fromSeat may be a dead button (empty). Start just after it; past the last seat wraps to the first.
+    const after = seats.findIndex((s) => s > fromSeat);
+    idx = after < 0 ? seats.length - 1 : (after - 1 + seats.length) % seats.length;
   }
   for (let offset = 1; offset <= seats.length; offset += 1) {
     const seat = seats[(idx + offset) % seats.length];
@@ -458,7 +456,16 @@ export function applyAction(
   if (state.actingSeat !== p.seatIndex) return { ok: false, error: "Not your turn" };
   if (!canAct(p)) return { ok: false, error: "Cannot act" };
 
+  // Trust boundary: the amount comes straight from the socket. NaN would poison stacks and the pot.
+  if (amount !== undefined && (typeof amount !== "number" || !Number.isFinite(amount))) {
+    return { ok: false, error: "Invalid amount" };
+  }
+
   const legal = legalActions(state, userId);
+  // §5.14: a call for at least the whole stack is an all-in call.
+  if (action === "call" && !legal.actions.includes("call") && legal.actions.includes("all_in") && toCents(p.stack) <= toCents(legal.callAmount)) {
+    action = "all_in";
+  }
   if (!legal.actions.includes(action)) {
     return { ok: false, error: `Illegal action: ${action}` };
   }
@@ -580,6 +587,7 @@ export function forceFold(
     return { ok: false, error: "Hand is finished" };
   }
 
+  const wasActing = state.actingSeat === p.seatIndex;
   p.folded = true;
   markActed(p, state.currentBet);
   state.actionHistory.push({
@@ -589,8 +597,8 @@ export function forceFold(
     amount: 0,
   });
 
-  // If they were acting, advance as usual; if not, still re-evaluate the round.
-  return advanceAfterAction(state);
+  // Only move the action on if the leaver was the one to act; otherwise the current actor keeps their turn.
+  return advanceAfterAction(state, !wasActing);
 }
 
 function markActed(p: EnginePlayer, currentBet: number): void {
@@ -630,7 +638,8 @@ function bettingRoundComplete(state: TableHandState): boolean {
   return true;
 }
 
-function advanceAfterAction(state: TableHandState): ApplyActionResult {
+/** `actorUnchanged`: the player who acted was not the one to act (mid-hand leave), so keep the current actor. */
+function advanceAfterAction(state: TableHandState, actorUnchanged = false): ApplyActionResult {
   const remaining = activePlayers(state);
   if (remaining.length === 1) {
     const winner = remaining[0]!;
@@ -639,11 +648,13 @@ function advanceAfterAction(state: TableHandState): ApplyActionResult {
   }
 
   if (!bettingRoundComplete(state)) {
-    const next = nextOccupiedSeat(
-      state.players,
-      state.actingSeat ?? state.dealerSeat,
-      canAct,
-    );
+    const next = actorUnchanged
+      ? state.actingSeat
+      : nextOccupiedSeat(
+          state.players,
+          state.actingSeat ?? state.dealerSeat,
+          canAct,
+        );
     state.actingSeat = next;
     // Safety: if somehow no next actor but round not complete, force complete
     if (next === null) {
@@ -1003,8 +1014,9 @@ export function publicPlayerView(
   allIn: boolean;
   holeCards: string[] | null;
 } {
+  // §4.1/§8.3: folded hands are mucked; callers pass handOver=false for a hand won uncontested.
   const show =
-    handOver || p.userId === viewerUserId ? p.holeCards : null;
+    (handOver && !p.folded) || p.userId === viewerUserId ? p.holeCards : null;
   return {
     userId: p.userId,
     seatIndex: p.seatIndex,

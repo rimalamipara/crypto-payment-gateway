@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import { Logger, ValidationPipe } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { NestFactory } from "@nestjs/core";
+import type { NestExpressApplication } from "@nestjs/platform-express";
 import { IoAdapter } from "@nestjs/platform-socket.io";
 
 import { AppModule } from "./app.module.ts";
@@ -24,11 +25,13 @@ async function bootstrap() {
     tlsKey && tlsCert
       ? { key: readFileSync(tlsKey), cert: readFileSync(tlsCert) }
       : undefined;
-  const app = await NestFactory.create(AppModule, { rawBody: true, httpsOptions });
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, { rawBody: true, httpsOptions });
   // Trust X-Forwarded-* from a reverse proxy so HSTS / secure-request detection work.
   if (process.env.TRUST_PROXY === "1") {
     (app.getHttpAdapter().getInstance() as { set: (k: string, v: unknown) => void }).set("trust proxy", 1);
   }
+  // KYC photos arrive as base64 (about 1 MB each). Everything else is far smaller than this.
+  app.useBodyParser("json", { limit: "6mb" });
   app.useWebSocketAdapter(new IoAdapter(app));
   // CORS_ORIGINS="https://app.example.com,https://admin.example.com" restricts browser
   // origins. Unset keeps the old behaviour (any origin), which is fine for local dev only.

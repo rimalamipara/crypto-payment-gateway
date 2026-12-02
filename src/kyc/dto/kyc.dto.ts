@@ -1,7 +1,8 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
-import { IsIn, IsOptional, IsString, IsUrl, Matches, MaxLength } from "class-validator";
+import { IsIn, IsOptional, IsString, Matches, MaxLength } from "class-validator";
 
-const url = { protocols: ["https"], require_protocol: true };
+/** Image as a base64 data URL (about 1 MB after decoding) or an https link. Re-checked in KycService. */
+const MAX_IMAGE_CHARS = 1_400_000;
 
 export class SubmitKycDto {
   @ApiProperty({ type: String }) @IsString() @MaxLength(120)
@@ -21,13 +22,13 @@ export class SubmitKycDto {
   @ApiProperty({ type: String }) @IsString() @MaxLength(64)
   docNumber!: string;
 
-  @ApiProperty({ type: String }) @IsUrl(url) @MaxLength(500)
+  @ApiProperty({ type: String }) @IsString() @MaxLength(MAX_IMAGE_CHARS)
   docFrontUrl!: string;
 
-  @ApiPropertyOptional({ type: String }) @IsOptional() @IsUrl(url) @MaxLength(500)
+  @ApiPropertyOptional({ type: String }) @IsOptional() @IsString() @MaxLength(MAX_IMAGE_CHARS)
   docBackUrl?: string;
 
-  @ApiProperty({ type: String }) @IsUrl(url) @MaxLength(500)
+  @ApiProperty({ type: String }) @IsString() @MaxLength(MAX_IMAGE_CHARS)
   selfieUrl!: string;
 }
 

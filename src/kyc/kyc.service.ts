@@ -12,7 +12,13 @@ import { AppSettingsService } from "../app-settings/app-settings.service.ts";
 import { NOTIFICATION_TYPE, NotificationsService } from "../notifications/notifications.service.ts";
 import { PrismaService } from "../prisma/prisma.service.ts";
 import type { SubmitKycDto } from "./dto/kyc.dto.ts";
-import { isAdult } from "./kyc.rules.ts";
+import { isAdult, isValidKycImage } from "./kyc.rules.ts";
+
+/** Everything except the three images. */
+const LIGHT_COLUMNS = [
+  "id", "userId", "status", "fullName", "dateOfBirth", "country", "docType", "docNumber",
+  "rejectReason", "reviewedBy", "reviewedAt", "createdAt", "updatedAt",
+] as const;
 
 @Injectable()
 export class KycService {
@@ -28,11 +34,17 @@ export class KycService {
   }
 
   async getMine(userId: number) {
-    const row = await this.kyc.where({ userId }).first();
+    const row = await this.kyc.where({ userId }).select(...LIGHT_COLUMNS).first();
     return row ?? { status: "none" };
   }
 
   async submit(userId: number, dto: SubmitKycDto) {
+    for (const [name, value] of [["docFrontUrl", dto.docFrontUrl], ["selfieUrl", dto.selfieUrl]] as const) {
+      if (!isValidKycImage(value)) throw new BadRequestException(`${name} must be a JPEG/PNG/WebP image up to about 1 MB`);
+    }
+    if (dto.docBackUrl !== undefined && !isValidKycImage(dto.docBackUrl)) {
+      throw new BadRequestException("docBackUrl must be a JPEG/PNG/WebP image up to about 1 MB");
+    }
     if (!isAdult(dto.dateOfBirth)) {
       throw new BadRequestException("You must be at least 18 years old");
     }
@@ -53,8 +65,20 @@ export class KycService {
     return this.getMine(userId);
   }
 
+  /** List without the images (they are large): use getForReview for one submission. */
   async listByStatus(status: string, limit = 100) {
-    return this.kyc.where({ status }).orderBy((k) => k.id.asc()).limit(limit).all();
+    return this.kyc
+      .where({ status })
+      .select(...LIGHT_COLUMNS)
+      .orderBy((k) => k.id.asc())
+      .limit(limit)
+      .all();
+  }
+
+  async getForReview(id: number) {
+    const row = await this.kyc.where({ id }).first();
+    if (!row) throw new NotFoundException("KYC submission not found");
+    return row;
   }
 
   async review(id: number, reviewerId: number, approve: boolean, reason?: string) {

@@ -42,6 +42,13 @@ export class KycController {
     return this.kyc.listByStatus(status);
   }
 
+  @Get("admin/kyc/:id")
+  @Roles(DEFAULT_ROLES.ADMIN)
+  @ApiOperation({ summary: "One submission including its document images" })
+  detail(@Param("id", ParseIntPipe) id: number) {
+    return this.kyc.getForReview(id);
+  }
+
   @Post("admin/kyc/:id/approve")
   @Roles(DEFAULT_ROLES.ADMIN)
   approve(@Param("id", ParseIntPipe) id: number, @CurrentUser() admin: AuthenticatedUser) {

@@ -21,7 +21,7 @@ interface JwtPayload {
   iat?: number;
 }
 
-type Live = { roles: string[]; validAfterSec: number } | null;
+type Live = { roles: string[]; validAfterSec: number; twoFactorEnabled: boolean } | null;
 const LIVE_TTL_MS = 30_000;
 const liveCache = new Map<number, { at: number; value: Live }>();
 
@@ -83,11 +83,12 @@ export class JwtAuthGuard implements CanActivate {
       // read fresh (cached 30s per process, so not a query per request): a demoted admin or revoked session stops quickly.
       const live = await cached(payload.sub, async () => {
         const u = await this.prisma.client.orm.public.User.where({ id: payload.sub })
-          .select("isActive", "sessionsValidAfter")
+          .select("isActive", "sessionsValidAfter", "twoFactorEnabled")
           .first();
         if (!u?.isActive) return null;
         return {
           roles: await this.rolesService.getUserRoleNames(payload.sub),
+          twoFactorEnabled: !!u.twoFactorEnabled,
           validAfterSec: u.sessionsValidAfter ? Math.floor(new Date(u.sessionsValidAfter).getTime() / 1000) : 0,
         };
       });
@@ -98,6 +99,7 @@ export class JwtAuthGuard implements CanActivate {
         id: payload.sub,
         email: payload.email,
         roles: live.roles,
+        twoFactorEnabled: live.twoFactorEnabled,
       };
       return true;
     } catch {

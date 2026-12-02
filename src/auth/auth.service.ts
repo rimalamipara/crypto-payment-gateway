@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Inject,
   Injectable,
   UnauthorizedException,
@@ -12,6 +13,7 @@ import { JwtService } from "@nestjs/jwt";
 import * as bcrypt from "bcrypt";
 
 import { forgetLiveSession } from "../common/guards/jwt-auth.guard.ts";
+import { adminTwoFactorRequired } from "../common/admin-2fa.ts";
 import { limiter, tooMany } from "../common/rate-limit.ts";
 
 import { PrismaService } from "../prisma/prisma.service.ts";
@@ -31,6 +33,9 @@ export interface AuthUserView {
   username: string | null;
   name: string | null;
   roles: string[];
+  /** Only set by getProfile (/auth/me). */
+  twoFactorEnabled?: boolean;
+  twoFactorRequired?: boolean;
 }
 
 const LOGIN_MAX_FAILS = 5;
@@ -236,6 +241,7 @@ export class AuthService {
       throw new BadRequestException("Invalid 2FA code");
     }
     await users.where({ id: userId }).update({ twoFactorEnabled: true });
+    forgetLiveSession(userId);
     return { enabled: true };
   }
 
@@ -243,6 +249,9 @@ export class AuthService {
     const users = this.prisma.client.orm.public.User;
     const user = await users.where({ id: userId }).first();
     if (!user?.twoFactorEnabled || !user.twoFactorSecret) throw new BadRequestException("2FA is not enabled");
+    if (adminTwoFactorRequired() && (await this.rolesService.getUserRoleNames(userId)).includes("admin")) {
+      throw new ForbiddenException("Administrators cannot turn off two-factor authentication");
+    }
     if (
       !(await bcrypt.compare(password, user.passwordHash)) ||
       !verifyTotp(decryptSecret(user.twoFactorSecret, this.jwtSecret), code)
@@ -250,6 +259,7 @@ export class AuthService {
       throw new UnauthorizedException("Invalid password or 2FA code");
     }
     await users.where({ id: userId }).update({ twoFactorEnabled: false, twoFactorSecret: null });
+    forgetLiveSession(userId);
     return { enabled: false };
   }
 
@@ -405,7 +415,7 @@ export class AuthService {
 
   async getProfile(userId: number): Promise<AuthUserView> {
     const user = await this.prisma.client.orm.public.User.where({ id: userId })
-      .select("id", "email", "username", "name", "isActive")
+      .select("id", "email", "username", "name", "isActive", "twoFactorEnabled")
       .first();
 
     if (!user || !user.isActive) {
@@ -419,6 +429,8 @@ export class AuthService {
       username: user.username ?? null,
       name: user.name ?? null,
       roles,
+      twoFactorEnabled: !!user.twoFactorEnabled,
+      twoFactorRequired: roles.includes("admin") && adminTwoFactorRequired(),
     };
   }
 

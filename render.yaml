@@ -76,5 +76,7 @@ services:
         value: "false"
       - key: KYC_PHOTO_RETENTION_DAYS # days to keep ID photos after approve/reject; 0 keeps them forever
         value: "30"
+      - key: ADMIN_REQUIRE_2FA # "true" blocks admin routes until the admin turns on two-factor authentication
+        value: "true"
       - key: REDIS_URL # optional response cache; the app runs fine without it
         sync: false

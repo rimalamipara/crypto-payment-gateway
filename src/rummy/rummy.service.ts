@@ -35,6 +35,7 @@ import {
 import { ResponsibleGamblingService } from "../responsible-gambling/rg.service.ts";
 import { RummyRepository } from "./rummy.repository.ts";
 import { GameSettingsService } from "../game-settings/game-settings.service.ts";
+import { oneAtATime } from "../common/one-at-a-time.ts";
 
 export type RummyRoomEvent =
   | { type: "table_state"; tableId: number; payload: unknown }
@@ -246,11 +247,11 @@ export class RummyService extends EventEmitter implements OnModuleInit {
 
   // ── Buy-in / cash-out ──────────────────────────────────────────────────────
 
-  async buyIn(
-    userId: number,
-    tableId: number,
-    dto: { amountUsd?: number; seatIndex?: number },
-  ) {
+  buyIn(userId: number, tableId: number, dto: { amountUsd?: number; seatIndex?: number }) {
+    return oneAtATime(this.joinChains, tableId, () => this.buyInNow(userId, tableId, dto));
+  }
+
+  private async buyInNow(userId: number, tableId: number, dto: { amountUsd?: number; seatIndex?: number }) {
     await this.rg.assertCanPlay(userId);
     const table = await this.repo.findTable(tableId);
     if (!table) throw new NotFoundException("Rummy table not found");
@@ -381,7 +382,15 @@ export class RummyService extends EventEmitter implements OnModuleInit {
 
   // ── Hand lifecycle ─────────────────────────────────────────────────────────
 
-  async maybeStartHand(tableId: number): Promise<void> {
+  private readonly startChains = new Map<number, Promise<unknown>>();
+  // Separate from startChains: buyIn calls maybeStartHand, which would otherwise wait on itself.
+  private readonly joinChains = new Map<number, Promise<unknown>>();
+
+  maybeStartHand(tableId: number): Promise<void> {
+    return oneAtATime(this.startChains, tableId, () => this.startHandNow(tableId));
+  }
+
+  private async startHandNow(tableId: number): Promise<void> {
     const table = await this.repo.findTable(tableId);
     if (!table || table.status !== RUMMY_TABLE_STATUS.OPEN) return;
     // Game switched off by an admin: finish hands in progress, start no new ones.

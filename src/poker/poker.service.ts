@@ -42,6 +42,7 @@ import {
 import { ResponsibleGamblingService } from "../responsible-gambling/rg.service.ts";
 import { PokerRepository } from "./poker.repository.ts";
 import { GameSettingsService } from "../game-settings/game-settings.service.ts";
+import { oneAtATime } from "../common/one-at-a-time.ts";
 
 /** PostgreSQL unique_violation — do not match on index name (can drift). */
 function isPgUniqueViolation(err: unknown): boolean {
@@ -332,7 +333,11 @@ export class PokerService extends EventEmitter implements OnModuleInit {
     });
   }
 
-  async buyIn(userId: number, tableId: number, dto: BuyInDto) {
+  buyIn(userId: number, tableId: number, dto: BuyInDto) {
+    return oneAtATime(this.joinChains, tableId, () => this.buyInNow(userId, tableId, dto));
+  }
+
+  private async buyInNow(userId: number, tableId: number, dto: BuyInDto) {
     await this.rg.assertCanPlay(userId);
     let table = await this.repo.findTable(tableId);
     if (!table) throw new NotFoundException("Table not found");
@@ -658,7 +663,15 @@ export class PokerService extends EventEmitter implements OnModuleInit {
     return { cashOutUsd: "0", table: state };
   }
 
-  async maybeStartHand(tableId: number): Promise<void> {
+  private readonly startChains = new Map<number, Promise<unknown>>();
+  // Separate from startChains: buyIn calls maybeStartHand, which would otherwise wait on itself.
+  private readonly joinChains = new Map<number, Promise<unknown>>();
+
+  maybeStartHand(tableId: number): Promise<void> {
+    return oneAtATime(this.startChains, tableId, () => this.startHandNow(tableId));
+  }
+
+  private async startHandNow(tableId: number): Promise<void> {
     const table = await this.repo.findTable(tableId);
     if (!table || table.status !== POKER_TABLE_STATUS.OPEN) return;
     // Game switched off by an admin: finish hands in progress, start no new ones.

@@ -1089,7 +1089,8 @@ export class PokerService extends EventEmitter implements OnModuleInit {
     const seats = await this.repo.listSeats(tableId, true);
     const live = this.getLive(tableId);
     const hand = live.hand;
-    const handOver = hand?.street === "showdown";
+    // Hole cards are shown only at a contested showdown; a hand won by everyone else folding stays hidden.
+    const handOver = hand?.street === "showdown" && hand.players.filter((p) => !p.folded && !p.sittingOut).length > 1;
 
     const seatViews = seats.map((s) => {
       const hp = hand?.players.find((p) => p.userId === s.userId);

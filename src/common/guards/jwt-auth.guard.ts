@@ -9,6 +9,8 @@ import { ConfigService } from "@nestjs/config";
 import { Reflector } from "@nestjs/core";
 import { JwtService } from "@nestjs/jwt";
 
+import { CacheService } from "../../cache/cache.service.ts";
+import { PrismaService } from "../../prisma/prisma.service.ts";
 import { IS_PUBLIC_KEY } from "../decorators/public.decorator.ts";
 import type { AuthenticatedUser } from "../interfaces/authenticated-user.interface.ts";
 
@@ -24,6 +26,8 @@ export class JwtAuthGuard implements CanActivate {
     @Inject(Reflector) private readonly reflector: Reflector,
     @Inject(JwtService) private readonly jwtService: JwtService,
     @Inject(ConfigService) private readonly configService: ConfigService,
+    @Inject(PrismaService) private readonly prisma: PrismaService,
+    @Inject(CacheService) private readonly cache: CacheService,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -55,6 +59,15 @@ export class JwtAuthGuard implements CanActivate {
       const payload = await this.jwtService.verifyAsync<JwtPayload>(token, {
         secret,
       });
+
+      // A token outlives its user (deleted/deactivated); cached 30s so this is not a query per request.
+      const active = await this.cache.getOrSet(`auth:active:${payload.sub}`, 30, async () => {
+        const u = await this.prisma.client.orm.public.User.where({ id: payload.sub })
+          .select("isActive")
+          .first();
+        return !!u?.isActive;
+      });
+      if (!active) throw new UnauthorizedException("User not found or inactive");
 
       request.user = {
         id: payload.sub,

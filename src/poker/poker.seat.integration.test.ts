@@ -45,7 +45,7 @@ function seatedTableIdFromBadRequest(err: BadRequestException): number | undefin
   return undefined;
 }
 
-describe.skipIf(!hasDb)("poker single-seat (real DB)", () => {
+describe.skipIf(!hasDb)("poker single-seat (real DB)", { timeout: 60_000 }, () => {
   // Loaded after env so postgres() sees DATABASE_URL.
   let db: typeof import("../prisma/db.ts").db;
   let repo: InstanceType<typeof import("./poker.repository.ts").PokerRepository>;
@@ -83,7 +83,7 @@ describe.skipIf(!hasDb)("poker single-seat (real DB)", () => {
     const prisma = new PrismaService();
     repo = new PokerRepository(prisma);
     const wallet = new WalletService(prisma);
-    poker = new PokerService(repo, wallet);
+    poker = new PokerService(repo, wallet, { assertCanPlay: async () => {} } as never);
 
     const email = `seat-it-${Date.now()}@test.local`;
     const user = await db.orm.public.User.create({

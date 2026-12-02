@@ -19,6 +19,7 @@ import type {
 import {
   applyAction,
   applyTimeoutSkip,
+  dropPenaltyFor,
   publicPlayerView,
   resolveIfHandShouldEnd,
   startHand,
@@ -325,7 +326,7 @@ export class RummyService extends EventEmitter implements OnModuleInit {
           throw new BadRequestException("Cannot cash out during an active hand");
         }
         player.dropped = true;
-        player.dropPenalty = player.drew ? 40 : 20;
+        player.dropPenalty = dropPenaltyFor(player);
         player.finalPoints = player.dropPenalty;
         const ended = resolveIfHandShouldEnd(live.hand);
         if (ended?.handOver && ended.result) {

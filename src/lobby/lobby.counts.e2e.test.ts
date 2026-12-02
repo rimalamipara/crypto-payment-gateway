@@ -23,9 +23,15 @@ describe.skipIf(!process.env.DATABASE_URL)("lobby counts (real DB)", { timeout: 
     const { TeenPattiRepository } = await import("../teen-patti/teen-patti.repository.ts");
     const { RummyRepository } = await import("../rummy/rummy.repository.ts");
     for (const repo of [new PokerRepository(prisma), new TeenPattiRepository(prisma), new RummyRepository(prisma)]) {
-      const counts = await repo.seatedCounts();
       for (const t of await repo.listTables()) {
-        expect(counts.get(t.id) ?? 0, `${repo.constructor.name} table ${t.id}`).toBe((await repo.listSeats(t.id, true)).length);
+        // Other tests seat players in this shared database; if a seat moves between the two reads, read both again.
+        let counted = -1;
+        let listed = -2;
+        for (let attempt = 0; attempt < 5 && counted !== listed; attempt++) {
+          counted = (await repo.seatedCounts()).get(t.id) ?? 0;
+          listed = (await repo.listSeats(t.id, true)).length;
+        }
+        expect(counted, `${repo.constructor.name} table ${t.id}`).toBe(listed);
       }
     }
   });

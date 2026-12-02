@@ -1,6 +1,7 @@
 import { Inject, Injectable } from "@nestjs/common";
 
 import { PrismaService } from "../prisma/prisma.service.ts";
+import { pgQuery } from "../wallet/wallet.atomic.ts";
 import { normalizeUsd } from "../wallet/wallet.math.ts";
 import {
   POKER_HAND_STATUS,
@@ -59,6 +60,15 @@ export class PokerRepository {
   ) {
     await this.orm.PokerTable.where({ id }).update(data);
     return this.findTable(id);
+  }
+
+  /** Seated players per table in one query (the lobby lists every table, so a query per table is slow). */
+  async seatedCounts(): Promise<Map<number, number>> {
+    const rows = await pgQuery<{ tableId: number; n: number }>(
+      `SELECT "tableId", count(*)::int AS n FROM "PokerSeat" WHERE status = $1 GROUP BY "tableId"`,
+      [POKER_SEAT_STATUS.SEATED],
+    );
+    return new Map(rows.map((r) => [r.tableId, r.n]));
   }
 
   async listSeats(tableId: number, onlyActive = true) {

@@ -220,10 +220,11 @@ export class RummyService extends EventEmitter implements OnModuleInit {
 
   async listTablesForUser() {
     const tables = await this.repo.listTables();
+    const counts = await this.repo.seatedCounts();
     const result = [];
     for (const t of tables) {
       if (t.status === RUMMY_TABLE_STATUS.DISABLED) continue;
-      const seats = await this.repo.listSeats(t.id, true);
+      const seated = counts.get(t.id) ?? 0;
       result.push({
         id: t.id,
         name: t.name,
@@ -232,8 +233,8 @@ export class RummyService extends EventEmitter implements OnModuleInit {
         maxBuyIn: t.maxBuyIn,
         maxSeats: t.maxSeats,
         status: t.status,
-        seatedCount: seats.length,
-        seatsFree: Math.max(0, t.maxSeats - seats.length),
+        seatedCount: seated,
+        seatsFree: Math.max(0, t.maxSeats - seated),
       });
     }
     return result;

@@ -9,6 +9,7 @@ import {
 } from "@nestjs/common";
 import { EventEmitter } from "node:events";
 
+import { pgQuery } from "../wallet/wallet.atomic.ts";
 import { addUsd, normalizeUsd } from "../wallet/wallet.math.ts";
 import { WalletService } from "../wallet/wallet.service.ts";
 import type {
@@ -275,10 +276,11 @@ export class PokerService extends EventEmitter implements OnModuleInit {
 
   async listTablesForUser() {
     const tables = await this.repo.listTables();
+    const counts = await this.repo.seatedCounts();
     const result = [];
     for (const t of tables) {
       if (t.status === POKER_TABLE_STATUS.DISABLED) continue;
-      const seats = await this.repo.listSeats(t.id, true);
+      const seated = counts.get(t.id) ?? 0;
       result.push({
         id: t.id,
         name: t.name,
@@ -290,8 +292,8 @@ export class PokerService extends EventEmitter implements OnModuleInit {
         rakePercent: t.rakePercent,
         rakeCap: t.rakeCap,
         status: t.status,
-        seatedCount: seats.length,
-        seatsFree: Math.max(0, t.maxSeats - seats.length),
+        seatedCount: seated,
+        seatsFree: Math.max(0, t.maxSeats - seated),
       });
     }
     return result;
@@ -1397,22 +1399,15 @@ export class PokerService extends EventEmitter implements OnModuleInit {
     };
   }
 
+  /** Same numbers as before (last 1000 hands), in one query instead of one lookup per hand. */
   async myStats(userId: number) {
-    const rows = await this.repo.listHandPlayersForUser(userId, 1000);
-    let net = "0";
-    let biggest = "0";
-    for (const r of rows) {
-      net = addUsd(net, r.netPnl);
-      const hand = await this.repo.findHand(r.handId);
-      if (hand && Number(hand.potUsd) > Number(biggest)) {
-        biggest = hand.potUsd;
-      }
-    }
-    return {
-      handsPlayed: rows.length,
-      netPnl: net,
-      biggestPot: biggest,
-    };
+    const [row] = await pgQuery<{ handsPlayed: number; netPnl: string; biggestPot: string }>(
+      `SELECT count(*)::int AS "handsPlayed", coalesce(sum(p."netPnl"), 0) AS "netPnl", coalesce(max(h."potUsd"), 0) AS "biggestPot"
+         FROM (SELECT "handId", "netPnl" FROM "PokerHandPlayer" WHERE "userId" = $1 ORDER BY "createdAt" DESC LIMIT 1000) p
+         LEFT JOIN "PokerHand" h ON h.id = p."handId"`,
+      [userId],
+    );
+    return { handsPlayed: row?.handsPlayed ?? 0, netPnl: normalizeUsd(row?.netPnl ?? "0"), biggestPot: normalizeUsd(row?.biggestPot ?? "0") };
   }
 
   async adminPlayerStats(page = 1, limit = 50) {

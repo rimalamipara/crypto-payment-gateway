@@ -19,8 +19,9 @@ export class DashboardService {
   /** One round-trip summary for the user home screen. */
   async get(userId: number) {
     const orm = this.prisma.client.orm.public;
-    const [balance, stats, transactions, recentBets, unread, kyc, rg, user] = await Promise.all([
-      this.wallet.getBalance(userId),
+    // First: creates the wallet for a new user; in parallel with getStats it raced on Wallet_userId_key.
+    const balance = await this.wallet.getBalance(userId);
+    const [stats, transactions, recentBets, unread, kyc, rg, user] = await Promise.all([
       this.wallet.getStats(userId),
       this.wallet.listTransactions(userId, 1, 10),
       orm.ColorBet.where({ userId })

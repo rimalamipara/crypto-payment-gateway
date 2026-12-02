@@ -32,6 +32,7 @@ export function secureTransport(crypto: ResponseCryptoService) {
 
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.setHeader("Referrer-Policy", "no-referrer");
+    res.setHeader("X-Frame-Options", "DENY");
     res.setHeader("Cache-Control", "no-store");
     const forwardedProto = req.headers["x-forwarded-proto"];
     if (req.secure || forwardedProto === "https") {

@@ -11,6 +11,8 @@ import { ConfigService } from "@nestjs/config";
 import { JwtService } from "@nestjs/jwt";
 import * as bcrypt from "bcrypt";
 
+import { limiter, tooMany } from "../common/rate-limit.ts";
+
 import { PrismaService } from "../prisma/prisma.service.ts";
 import { RolesService } from "../roles/roles.service.ts";
 import { decryptSecret, encryptSecret, generateSecret, verifyTotp } from "./totp.ts";
@@ -29,6 +31,9 @@ export interface AuthUserView {
   name: string | null;
   roles: string[];
 }
+
+const LOGIN_MAX_FAILS = 5;
+const LOGIN_LOCK_SEC = 15 * 60;
 
 export interface TwoFactorChallenge {
   twoFactorRequired: true;
@@ -88,7 +93,7 @@ export class AuthService {
     });
   }
 
-  async login(dto: LoginDto): Promise<AuthTokensResponse | TwoFactorChallenge> {
+  async login(dto: LoginDto, ip = "?"): Promise<AuthTokensResponse | TwoFactorChallenge> {
     if (!dto.email && !dto.phone) {
       throw new BadRequestException("Provide email or phone");
     }
@@ -98,12 +103,15 @@ export class AuthService {
           email: dto.email!.trim().toLowerCase(),
         }).first();
 
-    if (!user || !user.isActive || !user.passwordHash) {
+    // 5 wrong passwords per account and client IP, then 15 minutes off. Keyed by IP too so a stranger cannot lock the owner out.
+    const lockKey = `login-fail|${(dto.email ?? dto.phone ?? "").trim().toLowerCase()}|${ip}`;
+    const wait = limiter.blockedFor(lockKey, LOGIN_MAX_FAILS);
+    if (wait > 0) throw tooMany(wait);
+    if (!user || !user.isActive || !user.passwordHash || !(await bcrypt.compare(dto.password, user.passwordHash))) {
+      limiter.hit(lockKey, LOGIN_MAX_FAILS, LOGIN_LOCK_SEC);
       throw new UnauthorizedException("Invalid credentials");
     }
-    if (!(await bcrypt.compare(dto.password, user.passwordHash))) {
-      throw new UnauthorizedException("Invalid credentials");
-    }
+    limiter.reset(lockKey);
     return this.issueOrChallenge(user);
   }
 
@@ -196,9 +204,15 @@ export class AuthService {
     if (!user || !user.isActive || !user.twoFactorEnabled || !user.twoFactorSecret) {
       throw new UnauthorizedException("Invalid or expired 2FA token");
     }
+    // A 6-digit code can be guessed, so 5 wrong codes lock this account's 2FA step for 5 minutes.
+    const lockKey = `2fa-fail|${userId}`;
+    const wait = limiter.blockedFor(lockKey, 5);
+    if (wait > 0) throw tooMany(wait);
     if (!verifyTotp(decryptSecret(user.twoFactorSecret, this.jwtSecret), code)) {
+      limiter.hit(lockKey, 5, 300);
       throw new UnauthorizedException("Invalid 2FA code");
     }
+    limiter.reset(lockKey);
     return this.issueFor(user);
   }
 

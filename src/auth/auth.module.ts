@@ -3,6 +3,7 @@ import { ConfigModule, ConfigService } from "@nestjs/config";
 import { APP_GUARD } from "@nestjs/core";
 import { JwtModule } from "@nestjs/jwt";
 
+import { RateLimitGuard } from "../common/rate-limit.ts";
 import { JwtAuthGuard } from "../common/guards/jwt-auth.guard.ts";
 import { RolesGuard } from "../common/guards/roles.guard.ts";
 import { RolesModule } from "../roles/roles.module.ts";
@@ -28,6 +29,8 @@ import { AuthService } from "./auth.service.ts";
   providers: [
     AuthService,
     AuthBootstrapService,
+    // First, so abusive clients are cut off before any token or database work.
+    { provide: APP_GUARD, useClass: RateLimitGuard },
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
   ],

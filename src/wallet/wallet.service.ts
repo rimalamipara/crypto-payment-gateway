@@ -46,13 +46,20 @@ export class WalletService {
       return this.toWalletDto(existing);
     }
 
-    const created = await this.prisma.client.orm.public.Wallet.create({
-      userId,
-      balanceUsd: "0",
-      vaultUsd: "0",
-      currency: "USD",
-    });
-    return this.toWalletDto(created);
+    try {
+      const created = await this.prisma.client.orm.public.Wallet.create({
+        userId,
+        balanceUsd: "0",
+        vaultUsd: "0",
+        currency: "USD",
+      });
+      return this.toWalletDto(created);
+    } catch (err) {
+      // A parallel request (first page load fires several) created it between our read and insert.
+      const winner = await this.prisma.client.orm.public.Wallet.where({ userId }).first();
+      if (!winner) throw err;
+      return this.toWalletDto(winner);
+    }
   }
 
   async getBalance(userId: number): Promise<WalletResponseDto> {

@@ -109,8 +109,13 @@ export class ColorGameService implements OnModuleInit, OnModuleDestroy {
     durationSec: number,
     preset?: number | null,
   ): Promise<void> {
+    // Rounds only start on the room's clock grid (minute % durationMin == 0), e.g. the
+    // 3-min room at :00, :03, :06 ...; otherwise wait (the tick retries every 500ms).
+    const now = Date.now();
+    const grid = Math.floor(now / roundMs(durationSec)) * roundMs(durationSec);
+    if (now - grid >= 5_000) return;
+    const starts = grid;
     const periodNo = (await this.repo.maxPeriodNo()) + 1;
-    const starts = Date.now();
     const revealsAt = starts + roundMs(durationSec);
     const betsCloseAt = revealsAt - lockMs(durationSec);
     const applied =

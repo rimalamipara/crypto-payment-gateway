@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { collectEnvIssues } from "./validate-env.ts";
+import { collectEnvIssues, collectEnvWarnings } from "./validate-env.ts";
 
 function baseEnv(overrides: Record<string, string | undefined> = {}) {
   return {
@@ -58,5 +58,19 @@ describe("assertValidEnv / collectEnvIssues", () => {
   it("requires DATABASE_URL", () => {
     const issues = collectEnvIssues(baseEnv({ DATABASE_URL: "" }));
     expect(issues.some((i) => i.key === "DATABASE_URL")).toBe(true);
+  });
+});
+
+describe("collectEnvWarnings", () => {
+  it("names each unset optional variable and ignores set ones", () => {
+    const keys = collectEnvWarnings(baseEnv({ REDIS_URL: "redis://x" })).map((w) => w.key);
+    expect(keys).toContain("SMTP_HOST");
+    expect(keys).not.toContain("REDIS_URL");
+    expect(keys).not.toContain("CORS_ORIGINS"); // development only
+  });
+
+  it("also warns about CORS_ORIGINS and TRUST_PROXY in production", () => {
+    const keys = collectEnvWarnings(baseEnv({ NODE_ENV: "production" })).map((w) => w.key);
+    expect(keys).toEqual(expect.arrayContaining(["CORS_ORIGINS", "TRUST_PROXY"]));
   });
 });

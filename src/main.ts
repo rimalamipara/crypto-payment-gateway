@@ -11,12 +11,14 @@ import { IoAdapter } from "@nestjs/platform-socket.io";
 import { AppModule } from "./app.module.ts";
 import { HttpExceptionFilter } from "./common/filters/http-exception.filter.ts";
 import { setupSwagger } from "./config/swagger.config.ts";
-import { assertValidEnv } from "./config/validate-env.ts";
+import { assertValidEnv, collectEnvWarnings } from "./config/validate-env.ts";
 import { ResponseCryptoService } from "./secure-transport/response-crypto.service.ts";
 import { secureTransport } from "./secure-transport/secure-transport.middleware.ts";
 
 async function bootstrap() {
   assertValidEnv();
+  const logger = new Logger("Env");
+  for (const w of collectEnvWarnings()) logger.warn(`${w.key} is not set: ${w.message}`);
   // Optional built-in HTTPS. Without these the server speaks plain HTTP, so put a
   // TLS-terminating proxy (Caddy, nginx, a tunnel) in front of it.
   const tlsKey = process.env.TLS_KEY_PATH?.trim();

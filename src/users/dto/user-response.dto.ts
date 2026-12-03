@@ -21,4 +21,7 @@ export class UserResponseDto {
 
   @ApiProperty({ type: String, example: "2026-10-27 06:00:00+00" })
   createdAt!: string;
+
+  @ApiProperty({ type: String, example: "100.00", required: false, description: "Wallet balance (list endpoint only)" })
+  balanceUsd?: string;
 }

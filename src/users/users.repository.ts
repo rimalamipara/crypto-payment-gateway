@@ -33,8 +33,20 @@ export class UsersRepository {
         .all(),
     ]);
 
+    const wallets = users.length
+      ? await this.prisma.client.orm.public.Wallet.where((w) =>
+          w.userId.in(users.map((u) => u.id)),
+        )
+          .select("userId", "balanceUsd")
+          .all()
+      : [];
+    const balances = new Map(wallets.map((w) => [w.userId, String(w.balanceUsd)]));
+
     return {
-      items: users.map((user) => this.toResponse(user)),
+      items: users.map((user) => ({
+        ...this.toResponse(user),
+        balanceUsd: balances.get(user.id) ?? "0",
+      })),
       total: Number(agg.count ?? 0),
     };
   }

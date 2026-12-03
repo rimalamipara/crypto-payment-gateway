@@ -105,10 +105,21 @@ export class ColorGameService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  private async startNextRound(
+  /** Round creation is serialised: period numbers are global, so rooms must not race for the next one. */
+  private roundCreation: Promise<void> = Promise.resolve();
+
+  private startNextRound(durationSec: number, preset?: number | null): Promise<void> {
+    const run = this.roundCreation.then(() => this.createNextRound(durationSec, preset));
+    this.roundCreation = run.catch(() => undefined);
+    return run;
+  }
+
+  private async createNextRound(
     durationSec: number,
     preset?: number | null,
   ): Promise<void> {
+    // A concurrent tick may already have opened this room's round.
+    if (await this.repo.findOpenRound(durationSec)) return;
     // Rounds only start on the room's clock grid (minute % durationMin == 0), e.g. the
     // 3-min room at :00, :03, :06 ...; otherwise wait (the tick retries every 500ms).
     const now = Date.now();
